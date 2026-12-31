@@ -1020,35 +1020,73 @@
     }
     buildBossTower();
 
+    const STEP_UP_HEIGHT = 0.68; // 每次可自然走上的階梯高度
+
+    function overlapsXZ(x, z, r, box) {
+      return x + r > box.minX && x - r < box.maxX &&
+             z + r > box.minZ && z - r < box.maxZ;
+    }
+
     function collidesWithObstacle(x, z, r, currY = 0) {
+      const bodyTop = currY + PLAYER_EYE_HEIGHT;
+      // 一般障礙物：只有角色身體高度與障礙物重疊時才阻擋，跳過障礙物時不會被水平碰撞鎖住。
       for (const ob of obstacles) {
-        if (x + r > ob.minX && x - r < ob.maxX && z + r > ob.minZ && z - r < ob.maxZ) {
+        if (overlapsXZ(x, z, r, ob) && bodyTop > ob.minY + 0.04 && currY < ob.maxY - 0.04) {
           return true;
         }
       }
-      // 階梯與高台如果比玩家腳底高超過 0.85，從平地走過去會被擋住，不能直接穿牆
+      // 可站立平台／階梯：從側面不能穿進方塊；低於可踏高度的階梯交由移動函式抬升角色。
       for (const wk of walkables) {
-        if (x + r > wk.minX && x - r < wk.maxX && z + r > wk.minZ && z - r < wk.maxZ) {
-          if (wk.maxY > currY + 0.85 && wk.minY < currY + PLAYER_EYE_HEIGHT) {
-            return true;
-          }
-        }
+        if (!overlapsXZ(x, z, r, wk)) continue;
+        const bodyOverlaps = bodyTop > wk.minY + 0.04 && currY < wk.maxY - 0.04;
+        if (bodyOverlaps && wk.maxY > currY + STEP_UP_HEIGHT + 0.04) return true;
       }
       return false;
     }
 
-    // 只在角色「由上往下穿過平台頂面」時判定落地，避免跳躍失敗後卡進平台內。
-    // 每一階都能獨立承接角色，玩家可逐階跳上高台。
+    // 水平移動時自動踏上低階；高平台仍須跳躍才能上去，平台側面不會被穿透。
+    function tryMovePlayerAxis(axis, amount) {
+      const nx = player.pos.x + (axis === 'x' ? amount : 0);
+      const nz = player.pos.z + (axis === 'z' ? amount : 0);
+      const r = PLAYER_RADIUS;
+
+      for (const ob of obstacles) {
+        if (overlapsXZ(nx, nz, r, ob) &&
+            player.pos.y + PLAYER_EYE_HEIGHT > ob.minY + 0.04 &&
+            player.pos.y < ob.maxY - 0.04) return;
+      }
+
+      let stepTop = player.pos.y;
+      for (const wk of walkables) {
+        if (!overlapsXZ(nx, nz, r, wk)) continue;
+        if (player.pos.y + PLAYER_EYE_HEIGHT <= wk.minY + 0.04) continue;
+        if (player.pos.y >= wk.maxY - 0.04) continue; // 已在平台頂面以上，可從上方通過
+        const rise = wk.maxY - player.pos.y;
+        if (player.onGround && player.velY <= 0 && rise > 0.02 && rise <= STEP_UP_HEIGHT + 0.04) {
+          stepTop = Math.max(stepTop, wk.maxY);
+        } else if (rise > STEP_UP_HEIGHT + 0.04) {
+          return; // 階梯太高／平台側面，必須跳上去
+        }
+      }
+
+      if (axis === 'x') player.pos.x = nx;
+      else player.pos.z = nz;
+      if (stepTop > player.pos.y) {
+        player.pos.y = stepTop;
+        player.velY = 0;
+        player.onGround = true;
+      }
+    }
+
+    // 從上方下降並穿越平台頂面才落地；不會從側面吸附進平台內部。
     function getGroundHeight(x, z, previousY, currentY) {
       let best = 0;
       for (const wk of walkables) {
         const insideTop =
-          x >= wk.minX - 0.2 && x <= wk.maxX + 0.2 &&
-          z >= wk.minZ - 0.2 && z <= wk.maxZ + 0.2;
-        const crossedTop = previousY >= wk.maxY - 0.08 && currentY <= wk.maxY + 0.08;
-        if (insideTop && crossedTop && wk.maxY > best) {
-          best = wk.maxY;
-        }
+          x + PLAYER_RADIUS * 0.55 > wk.minX && x - PLAYER_RADIUS * 0.55 < wk.maxX &&
+          z + PLAYER_RADIUS * 0.55 > wk.minZ && z - PLAYER_RADIUS * 0.55 < wk.maxZ;
+        const crossedTop = previousY >= wk.maxY - 0.04 && currentY <= wk.maxY;
+        if (insideTop && crossedTop && wk.maxY > best) best = wk.maxY;
       }
       return best;
     }
@@ -2715,12 +2753,8 @@
           const dx = (-sin * forward + cos * strafe) * speed * dt;
           const dz = (-cos * forward - sin * strafe) * speed * dt;
 
-          if (!collidesWithObstacle(player.pos.x + dx, player.pos.z, PLAYER_RADIUS, player.pos.y)) {
-            player.pos.x += dx;
-          }
-          if (!collidesWithObstacle(player.pos.x, player.pos.z + dz, PLAYER_RADIUS, player.pos.y)) {
-            player.pos.z += dz;
-          }
+          tryMovePlayerAxis('x', dx);
+          tryMovePlayerAxis('z', dz);
         }
 
         const previousY = player.pos.y;
