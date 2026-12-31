@@ -2717,8 +2717,9 @@
           return;
         }
         rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12));
-        // 移除多餘的 Math.PI，避免角色臉部與視角前後相反
-        rp.mesh.rotation.y = rp.targetYaw;
+        // 角色臉部位於模型的 +Z 面；第一人稱相機 yaw=0 時朝向 -Z，
+        // 因此遠端角色需額外旋轉 180 度，讓角色正面與同步的視角方向一致。
+        rp.mesh.rotation.y = rp.targetYaw + Math.PI;
         enemyCenter.copy(rp.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
         rp.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
         if (!rp.visibleToPlayer) {
