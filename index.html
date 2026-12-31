@@ -33,6 +33,7 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
+      transform-origin: center center;
     }
     #canvas-mount {
       cursor: grab;
@@ -51,9 +52,7 @@
       -webkit-user-select: text;
     }
 
-
     /* 平板觸控數字鍵盤 */
-    /* 精簡平板數字鍵盤：縮小按鍵與整體占用高度，避免遮住 3D 畫面 */
     #answer-keypad {
       width: min(100%, 224px);
       margin-left: auto;
@@ -355,7 +354,6 @@
 
     <!-- 底部作答施法區（對戰中顯示） -->
     <div id="hud-bottom" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-[640px] hidden">
-      <!-- 當前鎖定目標提示條 -->
       <div id="target-banner" class="hidden mb-1.5 mx-auto w-fit max-w-full bg-slate-900/85 backdrop-blur-sm border-2 border-yellow-400 text-white rounded-2xl px-3.5 py-1.5 shadow-xl flex items-center gap-2 text-xs sm:text-sm font-black">
         <span class="text-yellow-300">鎖定</span>
         <span id="target-name" class="text-sky-200"></span>
@@ -368,7 +366,6 @@
           placeholder="輸入答案"
           class="w-full h-[25px] min-w-0 bg-white text-slate-900 font-black text-xs text-center rounded-md px-2 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
       </form>
-      <!-- 平板／手機專用數字鍵盤：直接點選輸入，不必叫出系統鍵盤 -->
       <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1">
         <button type="button" data-key="7" class="keypad-btn">7</button>
         <button type="button" data-key="8" class="keypad-btn">8</button>
@@ -394,7 +391,6 @@
 
     <!-- 標題畫面與即時 3D 角色＋魔法棒完整自訂義面板 -->
     <div id="start-overlay" class="fixed inset-0 z-50 flex flex-col md:flex-row items-center justify-between p-4 sm:p-6 pointer-events-none">
-      <!-- 左側留白讓 3D 即時旋轉角色完整露出 -->
       <div class="flex flex-col items-start gap-2 pointer-events-auto mb-3 md:mb-0 md:self-start">
         <div class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-xs px-3.5 py-1 rounded-full shadow-lg border border-white/30">
           <span>🪄 第一人稱魔法競技場</span>
@@ -424,32 +420,27 @@
           <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">左側即時旋轉預覽</span>
         </div>
 
-        <!-- 玩家暱稱 -->
         <div class="mb-2.5">
           <label for="player-name-input" class="block text-xs font-black text-slate-700 mb-1">玩家暱稱</label>
           <input id="player-name-input" type="text" maxlength="10" value="小法師"
             class="w-full bg-slate-100 text-slate-900 font-black text-sm rounded-xl px-3 py-1.5 border-2 border-slate-200 focus:border-indigo-500 outline-none" />
         </div>
 
-        <!-- 膚色 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">膚色</div>
           <div id="skin-swatches" class="flex items-center gap-2 flex-wrap"></div>
         </div>
 
-        <!-- 臉部表情 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">臉部表情</div>
           <div id="face-options" class="grid grid-cols-3 gap-1.5"></div>
         </div>
 
-        <!-- 服裝主色 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">服裝主色</div>
           <div id="shirt-swatches" class="flex items-center gap-2 flex-wrap"></div>
         </div>
 
-        <!-- 帽子配件 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">帽子配件</div>
           <div id="hat-options" class="grid grid-cols-3 sm:grid-cols-4 gap-1"></div>
@@ -457,19 +448,16 @@
 
         <hr class="my-2.5 border-slate-200" />
 
-        <!-- 魔法棒杖身樣式 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身樣式</div>
           <div id="wand-style-options" class="grid grid-cols-2 gap-1.5"></div>
         </div>
 
-        <!-- 魔法棒杖身顏色 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身顏色</div>
           <div id="wand-body-swatches" class="flex items-center gap-2 flex-wrap"></div>
         </div>
 
-        <!-- 魔法棒水晶屬性色 -->
         <div class="mb-3">
           <div class="text-xs font-black text-slate-700 mb-1">魔法棒水晶屬性色</div>
           <div id="wand-swatches" class="grid grid-cols-3 gap-1.5"></div>
@@ -477,7 +465,6 @@
 
         <hr class="my-2.5 border-slate-200" />
 
-        <!-- 房間代碼與連線測試區 -->
         <div class="mb-3 bg-slate-100/90 rounded-2xl p-2.5 border border-slate-200 space-y-2">
           <div class="flex items-center gap-2">
             <label for="room-code-input" class="text-[11px] font-black text-slate-700 whitespace-nowrap">房號代碼</label>
@@ -820,7 +807,6 @@
     sun.castShadow = true;
     scene.add(sun);
 
-    // 草地競技場地面
     const floorGeo = new THREE.PlaneGeometry(ARENA_RADIUS * 2.2, ARENA_RADIUS * 2.2);
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 });
     const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -831,7 +817,7 @@
 
     const obstacles = [];
     const obstacleMeshes = [];
-    const walkables = []; // 保留地圖平台資料，但只有 stairs 會參與角色可行走判定
+    const walkables = [];
     const stairs = [];
 
     function addObstacle(x, y, z, w, h, d, color, isWalkable = false, isStair = false) {
@@ -871,7 +857,6 @@
       scene.add(cap);
     }
 
-    // 地圖四周城堡圍牆與四角紫頂塔柱
     const W_H = 5.0;
     const W_T = 1.6;
     const R = ARENA_RADIUS;
@@ -890,7 +875,6 @@
       scene.add(cone);
     });
 
-    // 可進入的魔法小屋（左：藍紫尖頂，右：紅尖頂）
     function buildCabin(cx, cz, roofColor) {
       addTrimmedWall(cx - 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
       addTrimmedWall(cx + 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
@@ -909,7 +893,6 @@
     buildCabin(-13, -10, 0x4f46e5);
     buildCabin(13, -10, 0xdc2626);
 
-    // 開放式石砌地道（中央與左右兩側）
     function buildTunnel(cx, cz, length, width, horizontal) {
       const h = 3.2;
       if (horizontal) {
@@ -926,7 +909,6 @@
     buildTunnel(-14, 5.5, 8.0, 4.0, false);
     buildTunnel(14, 5.5, 8.0, 4.0, false);
 
-    // 可走上去的階梯高台
     function buildStairPlatform(cx, cz, dirX) {
       for (let i = 0; i < 4; i++) {
         addObstacle(cx + dirX * (i * 1.15), 0, cz, 1.2, (i + 1) * 0.65, 3.0, 0xd97706, true, true);
@@ -936,13 +918,11 @@
     buildStairPlatform(-10, -17, 1);
     buildStairPlatform(10, -17, -1);
 
-    // 木箱堆掩體
     [[-6, -3], [6, -3], [-6, 12], [6, 12], [0, -12]].forEach(([bx, bz]) => {
       addObstacle(bx, 0, bz, 2.0, 1.6, 2.0, 0xa16207, false);
       addObstacle(bx + 0.3, 1.6, bz - 0.2, 1.2, 1.1, 1.2, 0xca8a04, false);
     });
 
-    // 地圖四個角落的 L 型石砌掩體與補給箱
     [
       [-18.5, -18.5, 1, 1],
       [18.5, -18.5, -1, 1],
@@ -954,7 +934,6 @@
       addObstacle(cx + sx * 1.2, 0, cz + sz * 1.2, 1.4, 1.2, 1.4, 0xb45309, false);
     });
 
-    // 場地精緻化裝飾：十字石板步道、浮動白雲與草地花叢
     const pathMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
     const pathNS = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, ARENA_RADIUS * 1.9), pathMat);
     pathNS.position.set(0, 0.03, 0);
@@ -976,17 +955,13 @@
       scene.add(cGroup);
     });
 
-    // 中央暗黑魔法高塔（縮小比例，丞悅老師站在塔頂更協調）
     const TOWER_TOP_Y = 3.6;
     const TOWER_Z = -0.5;
     function buildBossTower() {
-      // 底座石階
       addObstacle(0, 0, TOWER_Z, 5.2, 0.6, 5.2, 0x1e1b4b, false);
       addObstacle(0, 0.6, TOWER_Z, 4.2, 0.6, 4.2, 0x312e81, false);
-      // 高塔主體
       addObstacle(0, 1.2, TOWER_Z, 3.2, 2.4, 3.2, 0x1e293b, false);
 
-      // 四角發光暗影柱與尖刺裝飾
       [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]].forEach(([ox, oz]) => {
         const pillar = new THREE.Mesh(
           new THREE.BoxGeometry(0.5, 4.1, 0.5),
@@ -1004,7 +979,6 @@
         scene.add(tip);
       });
 
-      // 塔頂發光紫紅魔法陣平台
       const topPlate = new THREE.Mesh(
         new THREE.CylinderGeometry(2.15, 2.35, 0.25, 8),
         new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.7 })
@@ -1029,7 +1003,6 @@
              z + r > box.minZ && z - r < box.maxZ;
     }
 
-    // 計算玩家碰撞圓與障礙物的重疊深度；用於讓已經碰到障礙物的角色能往外脫離。
     function obstacleOverlapDepth(x, z, r, box) {
       if (!overlapsXZ(x, z, r, box)) return 0;
       const dx = Math.min(x + r - box.minX, box.maxX - (x - r));
@@ -1037,15 +1010,23 @@
       return Math.max(0, Math.min(dx, dz));
     }
 
-    function collidesWithObstacle(x, z, r, currY = 0) {
+    function collidesWithObstacle(x, z, r) {
       for (const ob of obstacles) {
         if (obstacleOverlapDepth(x, z, r, ob) > 0.001) return true;
       }
       return false;
     }
 
-    // 一般障礙物不允許從側面穿入；若角色已經重疊，允許逐步往外退出。
-    // 階梯則依角色中心所在的踏階逐階抬升，避免一次升到整座平台高度。
+    function getSupportTopAt(x, z, r = PLAYER_RADIUS * 0.72) {
+      let top = 0;
+      for (const step of stairs) {
+        if (overlapsXZ(x, z, r, step)) {
+          top = Math.max(top, step.maxY);
+        }
+      }
+      return top;
+    }
+
     function tryMovePlayerAxis(axis, amount) {
       if (Math.abs(amount) < 0.000001) return;
 
@@ -1053,7 +1034,6 @@
       const nz = player.pos.z + (axis === 'z' ? amount : 0);
       const r = PLAYER_RADIUS;
 
-      // 障礙物採水平實體邊界，避免跳到箱子上方後落進方塊內。
       for (const ob of obstacles) {
         const oldDepth = obstacleOverlapDepth(player.pos.x, player.pos.z, r, ob);
         const newDepth = obstacleOverlapDepth(nx, nz, r, ob);
@@ -1062,56 +1042,35 @@
         }
       }
 
-      let targetStepTop = player.pos.y;
-      let selectedStep = null;
-
-      // 只依角色中心判斷踏階，並選擇目前中心所在的最高踏階。
-      // 每次最多上升一階（約 0.65），不會直接傳送到高台頂端。
+      // 階梯／平台側面碰撞：腳底低於階梯頂面且不是可跨步高度時擋住，避免從側面鑽入
       for (const step of stairs) {
-        const centerInside =
-          nx >= step.minX - 0.025 && nx <= step.maxX + 0.025 &&
-          nz >= step.minZ - 0.025 && nz <= step.maxZ + 0.025;
-        if (!centerInside) continue;
-        if (!selectedStep || step.maxY > selectedStep.maxY) selectedStep = step;
-      }
-
-      if (selectedStep && player.onGround && player.velY <= 0) {
-        const rise = selectedStep.maxY - player.pos.y;
-        if (rise > STEP_UP_HEIGHT + 0.04) return;
-        if (rise > 0.04) targetStepTop = selectedStep.maxY;
-        else if (rise < -0.04) targetStepTop = player.pos.y;
-      }
-
-      // 若要進入比目前高太多的階梯側面，直接擋住，不讓角色鑽進方塊。
-      if (!selectedStep) {
-        for (const step of stairs) {
-          if (!overlapsXZ(nx, nz, r, step)) continue;
-          if (step.maxY > player.pos.y + STEP_UP_HEIGHT + 0.04 &&
-              player.pos.y + PLAYER_EYE_HEIGHT > step.minY + 0.04) {
-            return;
-          }
+        const hitR = r * 0.78;
+        if (!overlapsXZ(nx, nz, hitR, step)) continue;
+        const feetY = player.pos.y;
+        const maxStepClimb = player.onGround && player.velY <= 0 ? STEP_UP_HEIGHT + 0.06 : 0.25;
+        if (feetY < step.maxY - maxStepClimb && feetY + PLAYER_EYE_HEIGHT > step.minY + 0.05) {
+          const wasInside = overlapsXZ(player.pos.x, player.pos.z, hitR, step);
+          if (!wasInside) return;
         }
       }
 
       if (axis === 'x') player.pos.x = nx;
       else player.pos.z = nz;
 
-      if (targetStepTop > player.pos.y) {
-        player.pos.y = targetStepTop;
+      // 走上階梯或跳上平台邊緣時，若腳底已接近頂面就順勢站上去
+      const supportY = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.65);
+      if (supportY > player.pos.y && supportY - player.pos.y <= STEP_UP_HEIGHT + 0.12 && player.velY <= 1.2) {
+        player.pos.y = supportY;
         player.velY = 0;
         player.onGround = true;
       }
     }
 
-    // 階梯踏面只有在玩家中心確實位於該階時才承接落地。
     function getGroundHeight(x, z, previousY, currentY) {
       let best = 0;
       for (const step of stairs) {
-        const centerInside =
-          x >= step.minX - 0.025 && x <= step.maxX + 0.025 &&
-          z >= step.minZ - 0.025 && z <= step.maxZ + 0.025;
-        if (!centerInside) continue;
-        if (previousY >= step.maxY - 0.04 && currentY <= step.maxY + 0.04) {
+        if (!overlapsXZ(x, z, PLAYER_RADIUS * 0.65, step)) continue;
+        if (previousY >= step.maxY - 0.55 && currentY <= step.maxY + 0.12) {
           best = Math.max(best, step.maxY);
         }
       }
@@ -1261,7 +1220,6 @@
       });
 
       if (style === 'elder') {
-        // 接骨木魔杖：尾端雕刻球頭 + 7 顆漸縮節瘤 + 金屬環節
         const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), darkMetalMat);
         pommel.position.y = -0.05;
         group.add(pommel);
@@ -1279,7 +1237,6 @@
           }
         }
       } else if (style === 'vine') {
-        // 籐木螺旋：微彎木芯 + 立體螺旋藤蔓 + 4 片魔力葉片托座
         const corePts = [
           new THREE.Vector3(0, 0, 0),
           new THREE.Vector3(0.015, 0.35, 0.01),
@@ -1309,7 +1266,6 @@
           group.add(leaf);
         }
       } else if (style === 'yew') {
-        // 蛇木骨節：明顯 S 型彎曲杖身 + 蛇形盤繞金屬握柄 + 4 根尖爪托住水晶
         const pts = [
           new THREE.Vector3(0, 0, 0),
           new THREE.Vector3(0.065, 0.28, 0.02),
@@ -1322,7 +1278,6 @@
         );
         group.add(shaft);
 
-        // 蛇形盤繞金屬握柄
         const coilPts = [];
         for (let i = 0; i <= 20; i++) {
           const t = i / 20;
@@ -1335,7 +1290,6 @@
         );
         group.add(coil);
 
-        // 4 根尖爪托住頂端水晶
         for (let i = 0; i < 4; i++) {
           const ang = (i * Math.PI) / 2;
           const claw = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.22, 5), darkMetalMat);
@@ -1345,7 +1299,6 @@
           group.add(claw);
         }
       } else if (style === 'phoenix' || style === 'frost' || style === 'thunder' || style === 'moon') {
-        // 四種新式法杖共用雕刻杖芯，依主題加入羽翼、冰刺、閃電或月牙裝飾
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.062, 0.98, 12), bodyMat);
         shaft.position.y = 0.48; group.add(shaft);
         const accentHex = style === 'phoenix' ? 0xf97316 : style === 'frost' ? 0x7dd3fc : style === 'thunder' ? 0xfacc15 : 0xc4b5fd;
@@ -1364,7 +1317,6 @@
           const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20, Math.PI * 1.45), accent); crescent.position.y = 0.88; crescent.rotation.z = -0.7; group.add(crescent);
         }
       } else {
-        // 冬青木經典：流線錐形杖身 + 波浪雕花握柄 + 雙層圓盤護手
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.054, 0.96, 14), bodyMat);
         shaft.position.y = 0.48;
         group.add(shaft);
@@ -1382,11 +1334,9 @@
         group.add(guard1, guard2);
       }
 
-      // 頂端發光魔力核心水晶與雙層能量環（依魔杖款式搭配專屬造型）
       let gem;
       let halo;
       if (style === 'elder') {
-        // 接骨木魔杖：星芒十二面體核心 + 雙層十字金色能量環
         gem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), gemMat);
         gem.position.y = 1.04;
         halo = new THREE.Group();
@@ -1396,7 +1346,6 @@
         r2.rotation.x = Math.PI / 2;
         halo.add(r1, r2);
       } else if (style === 'vine') {
-        // 籐木螺旋：水滴／芽苞狀雙錐核心 + 傾斜森林能量光環
         gem = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 12), gemMat);
         gem.scale.set(0.88, 1.35, 0.88);
         gem.position.y = 1.06;
@@ -1404,7 +1353,6 @@
         halo.position.y = 1.04;
         halo.rotation.x = Math.PI / 3;
       } else if (style === 'yew') {
-        // 蛇木骨節：尖銳菱形暗黑水晶 + 雙層交叉尖刺能量環
         gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.125, 0), gemMat);
         gem.scale.set(0.82, 1.4, 0.82);
         gem.position.y = 1.06;
@@ -1432,7 +1380,6 @@
         gem = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), gemMat); gem.scale.set(0.85, 1.3, 0.85); gem.position.y = 1.07;
         halo = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.014, 8, 24), metalMat); halo.position.y = 1.05; halo.rotation.z = Math.PI / 3;
       } else {
-        // 冬青木經典：經典八面體鑽石水晶 + 優雅單層發光星環
         gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), gemMat);
         gem.position.y = 1.04;
         halo = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.016, 8, 22), gemMat);
@@ -1483,7 +1430,6 @@
       rightLeg.position.set(0.26, 0.45, 0);
       root.add(leftLeg, rightLeg);
 
-      // 立體服裝細節：披肩領口、腰帶與徽章、袍襬滾邊、袖口、手套和靴子
       const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.35, roughness: 0.4 });
       const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.65 });
       const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
@@ -1715,7 +1661,6 @@
         pantsColor: 0x020617,
       });
 
-      // 魔王披風（背後飄揚）
       const cape = new THREE.Mesh(
         new THREE.BoxGeometry(1.35, 2.1, 0.14),
         new THREE.MeshStandardMaterial({ color: 0x4c1d95, emissive: 0x3b0764, emissiveIntensity: 0.35, roughness: 0.6 })
@@ -1724,7 +1669,6 @@
       cape.rotation.x = 0.22;
       mesh.add(cape);
 
-      // 霸氣雙肩盔甲與尖刺
       [-0.82, 0.82].forEach((sx) => {
         const pauldron = new THREE.Mesh(
           new THREE.ConeGeometry(0.42, 0.65, 4),
@@ -1735,7 +1679,6 @@
         mesh.add(pauldron);
       });
 
-      // 魔王雙角（彎曲黑曜石角）
       [-0.45, 0.45].forEach((hx) => {
         const horn = new THREE.Mesh(
           new THREE.ConeGeometry(0.14, 0.72, 6),
@@ -1746,7 +1689,6 @@
         mesh.add(horn);
       });
 
-      // 頭頂紅光雙眼特效
       [-0.18, 0.18].forEach((ex) => {
         const eyeGlow = new THREE.Mesh(
           new THREE.BoxGeometry(0.16, 0.08, 0.05),
@@ -1756,7 +1698,6 @@
         mesh.add(eyeGlow);
       });
 
-      // 身後浮動暗黑魔法環
       const bossAura = new THREE.Mesh(
         new THREE.TorusGeometry(1.3, 0.055, 8, 28),
         new THREE.MeshBasicMaterial({ color: 0xf43f5e })
@@ -1844,11 +1785,9 @@
         e.el.remove();
       });
       enemies = [];
-      // 場上只保留無敵 NPC 魔王「丞悅老師」，沒有其他 AI 機器人
       spawnBossNpc();
     }
 
-    // 建立或更新遠端同學的 3D 角色與頭頂題目
     function upsertRemotePlayer(uid, data) {
       if (uid === myPlayerId || !data) return;
       let rp = remotePlayers.get(uid);
@@ -2031,7 +1970,7 @@
     }
 
     // =========================================================================
-    // 10. 判題、揮動魔法棒施法邏輯（每答對扣 1 血 + 浮動 -1）
+    // 10. 判題、揮動魔法棒施法邏輯
     // =========================================================================
     function handleAnswerSubmit(e) {
       e.preventDefault();
@@ -2057,7 +1996,6 @@
 
       state.totalAttempts += 1;
 
-      // 先檢查是否命中無敵 NPC 魔王「丞悅老師」
       if (bossVisible && isAnswerMatch(userVal, bossNpc.question.ans)) {
         SoundFX.castSpell();
         wandSwing = 1.0;
@@ -2074,7 +2012,6 @@
         spawnStarExplosion(bossNpc.mesh.position, 0xf43f5e, 24);
         triggerShake();
 
-        // 在頭頂顯示無敵提示文字
         const pVec = bossNpc.mesh.position.clone().add(new THREE.Vector3(0, 4.8, 0));
         pVec.project(camera);
         if (pVec.z < 1) {
@@ -2083,7 +2020,6 @@
           spawnDamagePopup(sx, sy, '無敵!');
         }
 
-        // 切換生氣臉、彈出講話泡泡與換新題目
         bossNpc.angryTimer = 2.6;
         bossNpc.speechTimer = 3.0;
         bossNpc.bounceY = 0.65;
@@ -2106,7 +2042,6 @@
         return;
       }
 
-      // 檢查是否命中其他連線同學
       let remoteTarget = null;
       const lockedRemote = visibleRemote.find((rp) => rp.id === state.targetedId);
       if (lockedRemote && isAnswerMatch(userVal, lockedRemote.question.ans)) {
@@ -2167,90 +2102,19 @@
         return;
       }
 
-      let target = null;
-      const locked = visibleAlive.find((en) => en.id === state.targetedId);
-      if (locked && isAnswerMatch(userVal, locked.question.ans)) {
-        target = locked;
-      } else {
-        target = visibleAlive.find((en) => isAnswerMatch(userVal, en.question.ans)) || null;
+      SoundFX.wrong();
+      const ref = visibleAlive[0] || bossNpc;
+      if (ref) {
+        state.wrongLog.push({
+          q: ref.question.q,
+          yours: raw,
+          correct: ref.question.disp,
+        });
       }
-
-      if (target) {
-        SoundFX.castSpell();
-        wandSwing = 1.0;
-        if (fpWand?.userData?.gemMat) {
-          fpWand.userData.gemMat.emissiveIntensity = 3.2;
-          setTimeout(() => {
-            if (fpWand?.userData?.gemMat) fpWand.userData.gemMat.emissiveIntensity = 1.15;
-          }, 160);
-        }
-
-        const tipWorldPos = new THREE.Vector3();
-        fpWand.userData.gem.getWorldPosition(tipWorldPos);
-        spawnMagicBeam(tipWorldPos, target.mesh.position, customization.wandCrystal.hex);
-        spawnStarExplosion(target.mesh.position, customization.wandCrystal.hex, 20);
-        triggerShake();
-
-        // 在目標螢幕位置顯示浮動 -1 傷害文字
-        const pVec = target.mesh.position.clone().add(new THREE.Vector3(0, 2.8, 0));
-        pVec.project(camera);
-        if (pVec.z < 1) {
-          const sx = pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2);
-          const sy = -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2);
-          spawnDamagePopup(sx, sy, '-1');
-        }
-
-        target.hp = Math.max(0, target.hp - 1);
-        state.correctCount += 1;
-        state.score += 100;
-        answerInput.value = '';
-
-        // BroadcastChannel 同機雙分頁播報
-        if (bc) {
-          bc.postMessage({ type: 'cast', room: state.roomCode, shooter: customization.name, target: target.name, hp: target.hp });
-        }
-
-        if (target.hp <= 0) {
-          target.alive = false;
-          target.flyingOut = true;
-          target.vel.set((Math.random() - 0.5) * 10, 12, -8);
-          target.el.style.display = 'none';
-          state.kills += 1;
-          state.score += 200;
-          SoundFX.ko();
-          addKillFeed(`✨ ${customization.name} 淘汰了 ${target.name}！`, 'text-yellow-300');
-          if (state.targetedId === target.id) setTarget(null);
-          if (state.kills >= enemies.length) {
-            endGame(true);
-          }
-        } else {
-          SoundFX.hit();
-          const used = new Set(enemies.filter((x) => x.alive).map((x) => x.question.q));
-          target.question = pickQuestion(used);
-          renderEnemyLabel(target);
-          if (state.targetedId === target.id) {
-            targetNameEl.textContent = `${target.name} (${target.hp}/${target.maxHp})`;
-            targetQEl.textContent = target.question.q;
-          }
-          addKillFeed(`🪄 命中 ${target.name}（-1，剩 ${target.hp}/10 血）`, 'text-sky-300');
-        }
-        updateHud();
-      } else {
-        SoundFX.wrong();
-        const ref = locked || visibleAlive[0] || bossNpc;
-        if (ref) {
-          state.wrongLog.push({
-            q: ref.question.q,
-            yours: raw,
-            correct: ref.question.disp,
-          });
-        }
-        showToast('❌ 答錯囉！再檢查一下小數或分數', 'text-rose-300');
-      }
+      showToast('❌ 答錯囉！再檢查一下小數或分數', 'text-rose-300');
     }
 
     answerForm.addEventListener('submit', handleAnswerSubmit);
-    // 平板數字鍵盤：按鈕直接寫入答案欄，避免跳出系統螢幕鍵盤
     document.getElementById('answer-keypad').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-key]');
       if (!btn) return;
@@ -2304,7 +2168,6 @@
     let lastMouseX = 0;
     let lastMouseY = 0;
 
-    // 預覽大廳角色旋轉控制
     let previewAutoRotate = true;
     let isDraggingPreview = false;
     let previewDragStartX = 0;
@@ -2395,7 +2258,6 @@
       if (document.pointerLockElement) document.exitPointerLock();
     });
 
-    // 手機／平板虛擬搖桿與跳躍按鈕事件
     let joyActive = false;
     let joyPointerId = null;
     let joyVecX = 0;
@@ -2707,7 +2569,6 @@
         radarCtx.fill();
       });
 
-      // 在雷達上標示其他連線同學
       remotePlayers.forEach((rp) => {
         if (!rp.alive) return;
         const rx = cx + rp.mesh.position.x * scale;
@@ -2718,7 +2579,6 @@
         radarCtx.fill();
       });
 
-      // 在雷達上標示無敵魔王「丞悅老師」的紫紅光點
       if (bossNpc) {
         const bx = cx + bossNpc.mesh.position.x * scale;
         const by = cy + bossNpc.mesh.position.z * scale;
@@ -2764,7 +2624,6 @@
         if (keys['a']) strafe -= 1;
         if (keys['d']) strafe += 1;
 
-        // 合併手機／平板虛擬搖桿輸入
         if (Math.abs(joyVecX) > 0.1 || Math.abs(joyVecY) > 0.1) {
           strafe += joyVecX;
           forward -= joyVecY;
@@ -2793,7 +2652,15 @@
           player.velY = 0;
           player.onGround = true;
         } else {
-          player.onGround = false;
+          // 防卡死：若因高速跳躍誤入階梯/平台頂部區間，直接抬升到頂面
+          const trappedTop = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.55);
+          if (trappedTop > 0 && player.pos.y < trappedTop && player.pos.y > trappedTop - 0.95 && player.velY <= 0) {
+            player.pos.y = trappedTop;
+            player.velY = 0;
+            player.onGround = true;
+          } else {
+            player.onGround = false;
+          }
         }
         if (player.invuln > 0) player.invuln -= dt;
 
@@ -2802,6 +2669,7 @@
         camera.rotation.order = 'YXZ';
         camera.rotation.y = camYaw;
         camera.rotation.x = camPitch;
+        camera.rotation.z = 0;
 
         fpWandPivot.visible = true;
         if (fpWand?.userData?.gem) {
@@ -2820,7 +2688,6 @@
           emitWandSparkle();
         }
 
-        // 定時同步自己的位置、視角與血量至 Firebase
         if (fbMyRef) {
           fbSyncTimer -= dt;
           if (fbSyncTimer <= 0) {
@@ -2843,8 +2710,8 @@
         if (previewCharacter.userData.wand?.userData?.gem) {
           previewCharacter.userData.wand.userData.gem.rotation.y += dt * 2.5;
         }
-        camera.position.set(2.3, 3.0, 17.6);
-        camera.lookAt(1.3, 1.85, 11.5);
+        camera.position.set(0.3, 2.7, 17.2);
+        camera.lookAt(0.3, 1.85, 11.5);
         eyePos.copy(camera.position);
       }
 
@@ -2852,7 +2719,6 @@
       const heightHalf = window.innerHeight / 2;
       let crosshairLockTarget = null;
 
-      // 更新無敵 NPC 魔王「丞悅老師」
       if (bossNpc && state.running) {
         const dx = player.pos.x - bossNpc.mesh.position.x;
         const dz = player.pos.z - bossNpc.mesh.position.z;
@@ -2909,85 +2775,14 @@
         bossNpc.el.style.display = 'none';
       }
 
-      enemies.forEach((e) => {
-        if (e.flyingOut) {
-          e.vel.y -= 28 * dt;
-          e.mesh.position.addScaledVector(e.vel, dt);
-          e.mesh.rotation.x += 5 * dt;
-          e.mesh.rotation.z += 4 * dt;
-          if (e.mesh.position.y < -18) {
-            e.flyingOut = false;
-            e.mesh.visible = false;
-          }
-          return;
-        }
-        if (!e.alive || !state.running) return;
-
-        e.turnTimer -= dt;
-        if (e.turnTimer <= 0) {
-          e.turnTimer = 1.6 + Math.random() * 2.5;
-          e.dirAngle = Math.random() * Math.PI * 2;
-        }
-        const nx = e.mesh.position.x + Math.sin(e.dirAngle) * e.speed * dt;
-        const nz = e.mesh.position.z + Math.cos(e.dirAngle) * e.speed * dt;
-        if (collidesWithObstacle(nx, nz, 0.85)) {
-          e.dirAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8;
-        } else {
-          e.mesh.position.x = nx;
-          e.mesh.position.z = nz;
-        }
-        e.mesh.rotation.y = e.dirAngle;
-
-        e.walkPhase += dt * 8.5;
-        const { leftArm, rightArm, leftLeg, rightLeg } = e.mesh.userData;
-        leftArm.rotation.x = Math.sin(e.walkPhase) * 0.45;
-        rightArm.rotation.x = -Math.sin(e.walkPhase) * 0.45;
-        leftLeg.rotation.x = -Math.sin(e.walkPhase) * 0.45;
-        rightLeg.rotation.x = Math.sin(e.walkPhase) * 0.45;
-
-        e.thinkTimer -= dt;
-        if (e.thinkTimer <= 0 && e.visibleToPlayer) {
-          e.thinkTimer = 9 + Math.random() * 5;
-          damagePlayer(e);
-        }
-
-        enemyCenter.copy(e.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
-        e.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
-
-        if (!e.visibleToPlayer) {
-          e.el.style.display = 'none';
-          if (state.targetedId === e.id) setTarget(null);
-          return;
-        }
-
-        tempVec.copy(e.mesh.position).add(new THREE.Vector3(0, 3.85, 0));
-        tempVec.project(camera);
-        if (tempVec.z < 1) {
-          const sx = tempVec.x * widthHalf + widthHalf;
-          const sy = -tempVec.y * heightHalf + heightHalf;
-          e.el.style.left = `${sx}px`;
-          e.el.style.top = `${sy}px`;
-          e.el.style.display = 'block';
-
-          if (Math.hypot(sx - widthHalf, sy - heightHalf) < 75) {
-            crosshairLockTarget = e;
-          }
-        } else {
-          e.el.style.display = 'none';
-        }
-      });
-
       crosshairEl.classList.toggle('locked', Boolean(crosshairLockTarget));
 
-      // 平滑更新其他連線同學的位置與頭頂題目標籤
       remotePlayers.forEach((rp) => {
         if (!rp.alive || !state.running) {
           rp.el.style.display = 'none';
           return;
         }
         rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12));
-        // 角色臉部位於模型的 +Z 面；第一人稱相機 yaw=0 時朝向 -Z，
-        // 因此遠端角色需額外旋轉 180 度，讓角色正面與同步的視角方向一致。
         rp.mesh.rotation.y = rp.targetYaw + Math.PI;
         enemyCenter.copy(rp.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
         rp.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
