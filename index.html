@@ -179,6 +179,52 @@
       border-color: #c7d2fe;
       box-shadow: 0 3px 0 #312e81;
     }
+
+    /* 手機/平板虛擬搖桿與跳躍按鈕 */
+    #mobile-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 29;
+    }
+    #joy-base {
+      position: absolute;
+      left: 18px;
+      bottom: 108px;
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.42);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid #6366f1;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      transition: transform 0.04s linear;
+    }
+    #mobile-jump-btn {
+      position: absolute;
+      right: 20px;
+      bottom: 120px;
+      width: 68px;
+      height: 68px;
+      border-radius: 9999px;
+      pointer-events: auto;
+      touch-action: none;
+    }
   </style>
 </head>
 <body>
@@ -244,6 +290,18 @@
     <!-- 中央上方短暫提示訊息（取代 alert） -->
     <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
       <div id="toast-text" class="bg-slate-900/90 text-white text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl"></div>
+    </div>
+
+    <!-- 手機／平板觸控虛擬搖桿與跳躍按鈕（對戰中顯示） -->
+    <div id="mobile-controls" class="hidden lg:hidden">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+      <button id="mobile-jump-btn" type="button"
+        class="btn-3d bg-sky-500/85 active:bg-sky-400 text-white font-black text-sm border-2 border-white/70 backdrop-blur-sm flex flex-col items-center justify-center leading-tight">
+        <span>⬆️</span>
+        <span class="text-[10px]">跳躍</span>
+      </button>
     </div>
 
     <!-- 底部作答施法區（對戰中顯示） -->
@@ -519,6 +577,10 @@
     const hudLeftEl = document.getElementById('hud-left');
     const hudRightEl = document.getElementById('hud-right');
     const hudBottom = document.getElementById('hud-bottom');
+    const mobileControlsEl = document.getElementById('mobile-controls');
+    const joyBaseEl = document.getElementById('joy-base');
+    const joyKnobEl = document.getElementById('joy-knob');
+    const mobileJumpBtn = document.getElementById('mobile-jump-btn');
     const hudHpBar = document.getElementById('hud-hp-bar');
     const hudHpText = document.getElementById('hud-hp-text');
     const hudKillsEl = document.getElementById('hud-kills');
@@ -2053,6 +2115,64 @@
       if (document.pointerLockElement) document.exitPointerLock();
     });
 
+    // 手機／平板虛擬搖桿與跳躍按鈕事件
+    let joyActive = false;
+    let joyPointerId = null;
+    let joyVecX = 0;
+    let joyVecY = 0;
+    const JOY_MAX_R = 36;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyBaseEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > JOY_MAX_R) {
+        dx = (dx / dist) * JOY_MAX_R;
+        dy = (dy / dist) * JOY_MAX_R;
+      }
+      joyKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVecX = dx / JOY_MAX_R;
+      joyVecY = dy / JOY_MAX_R;
+    }
+
+    function resetJoystick() {
+      joyActive = false;
+      joyPointerId = null;
+      joyVecX = 0;
+      joyVecY = 0;
+      joyKnobEl.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyBaseEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      joyActive = true;
+      joyPointerId = e.pointerId;
+      joyBaseEl.setPointerCapture?.(e.pointerId);
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBaseEl.addEventListener('pointermove', (e) => {
+      if (!joyActive || e.pointerId !== joyPointerId) return;
+      e.stopPropagation();
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBaseEl.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+    joyBaseEl.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+
+    mobileJumpBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (player.onGround && state.running) {
+        player.velY = 8.4;
+        player.onGround = false;
+      }
+    });
+
     // =========================================================================
     // 12. 初始化角色與魔法棒自訂義 UI 事件
     // =========================================================================
@@ -2190,6 +2310,7 @@
       hudLeftEl.classList.remove('hidden');
       hudRightEl.classList.remove('hidden');
       hudBottom.classList.remove('hidden');
+      mobileControlsEl.classList.remove('hidden');
       killFeed.innerHTML = '';
       addKillFeed(`🏠 已進入房間 ${state.roomCode}（無 AI 模式）`, 'text-sky-300');
 
@@ -2224,6 +2345,8 @@
       hudLeftEl.classList.add('hidden');
       hudRightEl.classList.add('hidden');
       hudBottom.classList.add('hidden');
+      mobileControlsEl.classList.add('hidden');
+      resetJoystick();
       targetBanner.classList.add('hidden');
       if (document.pointerLockElement) document.exitPointerLock();
       enemies.forEach((e) => { e.el.style.display = 'none'; });
@@ -2237,6 +2360,8 @@
       crosshairEl.classList.add('hidden');
       topHintEl.classList.add('hidden');
       hudBottom.classList.add('hidden');
+      mobileControlsEl.classList.add('hidden');
+      resetJoystick();
       targetBanner.classList.add('hidden');
       if (document.pointerLockElement) document.exitPointerLock();
       if (victory) SoundFX.victory();
@@ -2359,8 +2484,14 @@
         if (keys['a']) strafe -= 1;
         if (keys['d']) strafe += 1;
 
+        // 合併手機／平板虛擬搖桿輸入
+        if (Math.abs(joyVecX) > 0.1 || Math.abs(joyVecY) > 0.1) {
+          strafe += joyVecX;
+          forward -= joyVecY;
+        }
+
         if (forward !== 0 || strafe !== 0) {
-          const len = Math.hypot(forward, strafe);
+          const len = Math.max(1, Math.hypot(forward, strafe));
           forward /= len;
           strafe /= len;
           const speed = 7.6;
