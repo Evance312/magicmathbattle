@@ -53,22 +53,36 @@
 
 
     /* 平板觸控數字鍵盤 */
+    /* 精簡平板數字鍵盤：縮小按鍵與整體占用高度，避免遮住 3D 畫面 */
+    #answer-keypad {
+      width: min(100%, 224px);
+      margin-left: auto;
+      margin-right: auto;
+      gap: 3px !important;
+      padding: 4px !important;
+    }
     .keypad-btn {
-      min-height: 39px;
-      border-radius: 10px;
+      min-height: 25px;
+      padding: 1px 2px;
+      border-radius: 6px;
       border: 1px solid rgba(255,255,255,.24);
       background: linear-gradient(to bottom, #f8fafc, #cbd5e1);
       color: #0f172a;
-      font-size: 17px;
+      font-size: 13px;
+      line-height: 1.1;
       font-weight: 900;
-      box-shadow: 0 3px 0 rgba(15,23,42,.65);
+      box-shadow: 0 1px 0 rgba(15,23,42,.65);
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    .keypad-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(15,23,42,.65); }
+    .keypad-btn:active { transform: translateY(1px); box-shadow: none; }
     .keypad-action { background: linear-gradient(to bottom, #bae6fd, #38bdf8); }
-    .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 14px; }
-    .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 14px; }
+    .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 11px; }
+    .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 11px; }
+    @media (max-height: 700px) {
+      .keypad-btn { min-height: 22px; font-size: 12px; }
+      #answer-keypad { width: min(100%, 204px); }
+    }
 
     /* 3D 遊戲按鈕風格 */
     .btn-3d {
@@ -333,21 +347,21 @@
         <span id="target-q" class="text-yellow-200"></span>
       </div>
 
-      <form id="answer-form" class="bg-slate-900/82 backdrop-blur-md p-2 rounded-2xl border border-white/25 shadow-2xl flex items-center gap-2">
+      <form id="answer-form" class="bg-slate-900/82 backdrop-blur-md p-1.5 rounded-xl border border-white/25 shadow-2xl flex items-center gap-1.5">
         <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
           placeholder="輸入任意可見對手的答案施法扣 1 血（如 4.2 或 3/4）..."
-          class="flex-1 min-w-0 bg-white text-slate-900 font-black text-sm sm:text-base rounded-xl px-3.5 py-2.5 outline-none focus:ring-4 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
+          class="flex-1 min-w-0 bg-white text-slate-900 font-black text-sm sm:text-base rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
         <button type="submit"
-          class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm px-4 py-2.5 rounded-xl border border-amber-200 whitespace-nowrap">
+          class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs px-2.5 py-1.5 rounded-lg border border-amber-200 whitespace-nowrap">
           ✨ 施法！
         </button>
         <button type="button" id="clear-btn"
-          class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-300 whitespace-nowrap">
+          class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-[10px] px-2 py-1.5 rounded-lg border border-slate-300 whitespace-nowrap">
           清除
         </button>
       </form>
       <!-- 平板／手機專用數字鍵盤：直接點選輸入，不必叫出系統鍵盤 -->
-      <div id="answer-keypad" class="grid grid-cols-4 gap-1.5 mt-2 p-2 bg-slate-900/90 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl">
+      <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1 p-1 bg-slate-900/90 backdrop-blur-md rounded-xl border border-white/25 shadow-xl">
         <button type="button" data-key="7" class="keypad-btn">7</button>
         <button type="button" data-key="8" class="keypad-btn">8</button>
         <button type="button" data-key="9" class="keypad-btn">9</button>
@@ -365,7 +379,7 @@
         <button type="button" data-key="clear" class="keypad-btn keypad-clear">清除</button>
         <button type="button" data-key="enter" class="keypad-btn keypad-enter">施法！</button>
       </div>
-      <div class="mt-1.5 text-center text-[11px] font-bold text-white drop-shadow bg-slate-900/55 px-3 py-0.5 rounded-lg w-fit mx-auto">
+      <div class="mt-1 text-center text-[9px] font-bold text-white/90 drop-shadow bg-slate-900/55 px-2 py-0.5 rounded-md w-fit mx-auto">
         Q / E 或左右方向鍵也可轉向 · 支援整數、小數與分數等價判題
       </div>
     </div>
