@@ -347,17 +347,13 @@
         <span id="target-q" class="text-yellow-200"></span>
       </div>
 
-      <form id="answer-form" class="bg-slate-900/82 backdrop-blur-md p-1.5 rounded-xl border border-white/25 shadow-2xl flex items-center gap-1.5">
+      <form id="answer-form" class="flex items-center justify-center gap-[3px] w-fit mx-auto p-0 m-0 bg-transparent border-0 shadow-none">
         <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
           placeholder="答案"
-          class="flex-none w-[64px] h-[25px] min-w-0 bg-white text-slate-900 font-black text-sm text-center rounded-md px-1 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
+          class="flex-none w-[51px] h-[25px] min-w-0 bg-white text-slate-900 font-black text-xs text-center rounded-md px-1 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
         <button type="submit"
-          class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs px-2.5 py-1.5 rounded-lg border border-amber-200 whitespace-nowrap">
-          ✨ 施法！
-        </button>
-        <button type="button" id="clear-btn"
-          class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-[10px] px-2 py-1.5 rounded-lg border border-slate-300 whitespace-nowrap">
-          清除
+          class="btn-3d flex-none w-[51px] h-[25px] bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-[10px] px-1 py-0 rounded-md border border-amber-200 whitespace-nowrap">
+          ✨施法
         </button>
       </form>
       <!-- 平板／手機專用數字鍵盤：直接點選輸入，不必叫出系統鍵盤 -->
@@ -2173,11 +2169,6 @@
     }
 
     answerForm.addEventListener('submit', handleAnswerSubmit);
-    document.getElementById('clear-btn').addEventListener('click', () => {
-      answerInput.value = '';
-      answerInput.focus();
-    });
-
     // 平板數字鍵盤：按鈕直接寫入答案欄，避免跳出系統螢幕鍵盤
     document.getElementById('answer-keypad').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-key]');
