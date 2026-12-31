@@ -1,0 +1,2656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 數學大亂鬥（五年級版）— 魔法競技場</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- 載入 Firebase Realtime Database SDK（compat 版，支援單檔 HTML） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <!-- 載入繁體中文字體 -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: #0f172a;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #canvas-mount {
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-mount:active {
+      cursor: grabbing;
+    }
+    #canvas-mount canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    input[type="text"], input[type="url"] {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* 3D 遊戲按鈕風格 */
+    .btn-3d {
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.45), 0 8px 16px rgba(15, 23, 42, 0.25);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.45);
+    }
+
+    /* 第一人稱中央魔法準心 */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+      z-index: 25;
+      transition: transform 0.12s ease;
+    }
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 0 6px rgba(124, 58, 237, 0.9);
+      border-radius: 999px;
+    }
+    #crosshair::before {
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      transform: translateY(-50%);
+    }
+    #crosshair::after {
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      transform: translateX(-50%);
+    }
+    #crosshair.locked::before,
+    #crosshair.locked::after {
+      background: #facc15;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.95);
+    }
+    #crosshair.locked {
+      transform: translate(-50%, -50%) scale(1.3) rotate(45deg);
+    }
+
+    /* 浮動頭頂題目標籤與血條 */
+    .nameplate {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 15;
+      will-change: left, top;
+      transition: filter 0.12s ease;
+    }
+    .nameplate:hover {
+      filter: brightness(1.08);
+    }
+    .nameplate.targeted .q-badge {
+      border-color: #facc15 !important;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 浮動 -1 傷害文字 */
+    @keyframes floatDamage {
+      0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
+      35% { transform: translate(-50%, -120%) scale(1.35); opacity: 1; }
+      100% { transform: translate(-50%, -210%) scale(1.0); opacity: 0; }
+    }
+    .dmg-popup {
+      position: absolute;
+      font-weight: 900;
+      font-size: 24px;
+      color: #fde047;
+      text-shadow: 0 2px 0 #b91c1c, 0 0 10px rgba(239, 68, 68, 0.9);
+      pointer-events: none;
+      z-index: 26;
+      animation: floatDamage 0.85s ease-out forwards;
+    }
+
+    /* 雷達小地圖 */
+    #radar-canvas {
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      background: rgba(15, 23, 42, 0.82);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 畫面受擊紅閃與震動 */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, transparent 45%, rgba(239, 68, 68, 0.58) 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      transition: opacity 0.15s ease;
+    }
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 3px); }
+      40% { transform: translate(5px, -3px); }
+      60% { transform: translate(-3px, -2px); }
+      80% { transform: translate(3px, 2px); }
+    }
+    .shaking {
+      animation: screenShake 0.22s ease;
+    }
+
+    /* 自訂義選中效果 */
+    .swatch-btn.active {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #0f172a;
+    }
+    .chip-btn.active {
+      background: #4f46e5;
+      color: #ffffff;
+      border-color: #c7d2fe;
+      box-shadow: 0 3px 0 #312e81;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Three.js 畫布掛載處 -->
+    <div id="canvas-mount" class="absolute inset-0"></div>
+
+    <!-- 2D 浮動頭頂題目與傷害數字層 -->
+    <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- 第一人稱魔法準心 -->
+    <div id="crosshair" class="hidden"></div>
+
+    <!-- 受擊紅閃特效 -->
+    <div id="damage-flash"></div>
+
+    <!-- 頂部簡潔操作提示條（對戰中顯示） -->
+    <div id="top-hint" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+      <div class="bg-slate-900/75 backdrop-blur-md text-white text-[11px] sm:text-xs font-black px-4 py-1.5 rounded-full border border-white/25 shadow-lg whitespace-nowrap">
+        拖曳滑鼠轉向 · WASD 移動 · Space 跳躍 · Enter 作答施法（全體統一 10 滴血）
+      </div>
+    </div>
+
+    <!-- 左上角：雷達小地圖與提示（對戰中顯示） -->
+    <div id="hud-left" class="hidden fixed top-3 left-3 z-30 flex flex-col gap-2">
+      <div class="relative w-[132px] h-[132px]">
+        <canvas id="radar-canvas" width="132" height="132"></canvas>
+        <div class="absolute bottom-1.5 right-2 text-[9px] font-black text-sky-200/90 pointer-events-none">雷達小地圖</div>
+      </div>
+      <div class="bg-slate-900/75 backdrop-blur-sm text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-white/20 max-w-[180px] leading-snug">
+        <div>🟡 可見對手</div>
+        <div>⚪ 掩體後對手</div>
+      </div>
+    </div>
+
+    <!-- 右上角：統一 10 HP 血條、擊殺、分數、視角模式與音效（對戰中顯示） -->
+    <div id="hud-right" class="hidden fixed top-3 right-3 z-30 flex flex-col items-end gap-2">
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <div class="bg-slate-900/85 backdrop-blur-sm text-white px-3 py-1.5 rounded-2xl border border-white/25 flex items-center gap-3 text-xs sm:text-sm font-black shadow-lg">
+          <div class="flex items-center gap-1.5">
+            <span>HP</span>
+            <div class="w-24 sm:w-28 h-3 bg-slate-700 rounded-full overflow-hidden border border-white/30">
+              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200" style="width: 100%;"></div>
+            </div>
+            <span id="hud-hp-text" class="text-emerald-300 tabular-nums">10/10</span>
+          </div>
+          <span>✨ <span id="hud-kills" class="text-amber-300">0</span></span>
+          <span>⭐ <span id="hud-score" class="text-sky-300">0</span></span>
+        </div>
+        <button id="look-mode-btn" type="button"
+          class="btn-3d bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-indigo-200/60">
+          🖱️ 拖曳模式
+        </button>
+        <button id="sound-btn" type="button"
+          class="btn-3d bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25">
+          🔊 音效開
+        </button>
+      </div>
+      <!-- 擊殺與戰況播報欄 -->
+      <div id="kill-feed" class="flex flex-col items-end gap-1 max-w-[270px] pointer-events-none"></div>
+    </div>
+
+    <!-- 中央上方短暫提示訊息（取代 alert） -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="toast-text" class="bg-slate-900/90 text-white text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl"></div>
+    </div>
+
+    <!-- 底部作答施法區（對戰中顯示） -->
+    <div id="hud-bottom" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-[640px] hidden">
+      <!-- 當前鎖定目標提示條 -->
+      <div id="target-banner" class="hidden mb-1.5 mx-auto w-fit max-w-full bg-slate-900/85 backdrop-blur-sm border-2 border-yellow-400 text-white rounded-2xl px-3.5 py-1.5 shadow-xl flex items-center gap-2 text-xs sm:text-sm font-black">
+        <span class="text-yellow-300">鎖定</span>
+        <span id="target-name" class="text-sky-200"></span>
+        <span class="text-white/50">|</span>
+        <span id="target-q" class="text-yellow-200"></span>
+      </div>
+
+      <form id="answer-form" class="bg-slate-900/82 backdrop-blur-md p-2 rounded-2xl border border-white/25 shadow-2xl flex items-center gap-2">
+        <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
+          placeholder="輸入任意可見對手的答案施法扣 1 血（如 4.2 或 3/4）..."
+          class="flex-1 min-w-0 bg-white text-slate-900 font-black text-sm sm:text-base rounded-xl px-3.5 py-2.5 outline-none focus:ring-4 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
+        <button type="submit"
+          class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm px-4 py-2.5 rounded-xl border border-amber-200 whitespace-nowrap">
+          ✨ 施法！
+        </button>
+        <button type="button" id="clear-btn"
+          class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-300 whitespace-nowrap">
+          清除
+        </button>
+      </form>
+      <div class="mt-1.5 text-center text-[11px] font-bold text-white drop-shadow bg-slate-900/55 px-3 py-0.5 rounded-lg w-fit mx-auto">
+        Q / E 或左右方向鍵也可轉向 · 支援整數、小數與分數等價判題
+      </div>
+    </div>
+
+    <!-- 標題畫面與即時 3D 角色＋魔法棒完整自訂義面板 -->
+    <div id="start-overlay" class="fixed inset-0 z-50 flex flex-col md:flex-row items-center justify-between p-4 sm:p-6 pointer-events-none">
+      <!-- 左側留白讓 3D 即時旋轉角色完整露出 -->
+      <div class="flex flex-col items-start gap-2 pointer-events-auto mb-3 md:mb-0 md:self-start">
+        <div class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-xs px-3.5 py-1 rounded-full shadow-lg border border-white/30">
+          <span>🪄 第一人稱魔法競技場</span>
+          <span class="bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full text-[10px]">統一 10 滴血</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black text-white drop-shadow-[0_4px_12px_rgba(15,23,42,0.85)] leading-tight">
+          3D 數學大亂鬥
+        </h1>
+        <p class="text-white/95 text-xs sm:text-sm font-bold bg-slate-900/55 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/20 max-w-xs">
+          在方塊城鎮中閃躲掩體、找出對手頭頂五年級數學題，每答對 1 題施法扣 1 血！
+        </p>
+        <div class="flex items-center gap-2 mt-1">
+          <button id="preview-auto-rotate-btn" type="button"
+            class="btn-3d bg-slate-900/80 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25 backdrop-blur-sm">
+            🔄 自動旋轉：開
+          </button>
+          <span class="text-[11px] font-bold text-white/90 bg-slate-900/55 px-2.5 py-1.5 rounded-xl border border-white/20">
+            左右拖曳畫面可旋轉角色
+          </span>
+        </div>
+      </div>
+
+      <!-- 右側：完整角色＋魔法棒自訂義與房間設定卡片 -->
+      <div class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-indigo-400 w-full max-w-[400px] p-4 sm:p-5 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-base sm:text-lg font-black text-slate-900">🎨 自訂角色與魔法棒</h2>
+          <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">左側即時旋轉預覽</span>
+        </div>
+
+        <!-- 玩家暱稱 -->
+        <div class="mb-2.5">
+          <label for="player-name-input" class="block text-xs font-black text-slate-700 mb-1">玩家暱稱</label>
+          <input id="player-name-input" type="text" maxlength="10" value="小法師"
+            class="w-full bg-slate-100 text-slate-900 font-black text-sm rounded-xl px-3 py-1.5 border-2 border-slate-200 focus:border-indigo-500 outline-none" />
+        </div>
+
+        <!-- 膚色 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">膚色</div>
+          <div id="skin-swatches" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- 臉部表情 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">臉部表情</div>
+          <div id="face-options" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- 服裝主色 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">服裝主色</div>
+          <div id="shirt-swatches" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- 帽子配件 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">帽子配件</div>
+          <div id="hat-options" class="grid grid-cols-5 gap-1"></div>
+        </div>
+
+        <hr class="my-2.5 border-slate-200" />
+
+        <!-- 魔法棒杖身樣式 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身樣式</div>
+          <div id="wand-style-options" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- 魔法棒杖身顏色 -->
+        <div class="mb-2.5">
+          <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身顏色</div>
+          <div id="wand-body-swatches" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- 魔法棒水晶屬性色 -->
+        <div class="mb-3">
+          <div class="text-xs font-black text-slate-700 mb-1">魔法棒水晶屬性色</div>
+          <div id="wand-swatches" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <hr class="my-2.5 border-slate-200" />
+
+        <!-- 房間代碼與連線測試區 -->
+        <div class="mb-3 bg-slate-100/90 rounded-2xl p-2.5 border border-slate-200 space-y-2">
+          <div class="flex items-center gap-2">
+            <label for="room-code-input" class="text-[11px] font-black text-slate-700 whitespace-nowrap">房號代碼</label>
+            <input id="room-code-input" type="text" maxlength="6" value="5012"
+              class="w-20 bg-white text-slate-900 font-black text-xs text-center rounded-lg px-2 py-1 border border-slate-300 outline-none focus:border-indigo-500" />
+            <label class="flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer ml-auto">
+              <input id="bc-toggle" type="checkbox" class="rounded accent-indigo-600" />
+              雙分頁播報
+            </label>
+          </div>
+          <details class="text-[11px]">
+            <summary class="font-bold text-indigo-600 cursor-pointer select-none">進階：選用 Firebase Realtime DB 網址</summary>
+            <input id="firebase-url-input" type="url" value="https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/" placeholder="https://your-project.firebaseio.com"
+              class="mt-1.5 w-full bg-white text-slate-800 font-medium text-[11px] rounded-lg px-2.5 py-1.5 border border-slate-300 outline-none focus:border-indigo-500" />
+            <p class="mt-1 text-[10px] text-slate-500">已預設填入老師的 Firebase 網址；輸入同一房號即可讓全班同學即時連線對戰。</p>
+          </details>
+        </div>
+
+        <button id="start-btn" type="button"
+          class="btn-3d w-full bg-gradient-to-b from-violet-500 to-indigo-700 hover:from-violet-400 hover:to-indigo-600 text-white font-black text-lg py-3 rounded-2xl border-2 border-violet-200">
+          開始對戰（HP 10/10）🪄
+        </button>
+      </div>
+    </div>
+
+    <!-- 結算與錯題回顧覆蓋層 -->
+    <div id="end-overlay" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+      <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-6 text-center max-h-[90vh] flex flex-col">
+        <div id="end-badge" class="text-4xl mb-1">🏆</div>
+        <h2 id="end-title" class="text-2xl font-black text-slate-900 mb-1">勝利！</h2>
+        <p id="end-summary" class="text-slate-600 text-sm font-bold mb-4"></p>
+
+        <div class="bg-slate-100 rounded-2xl p-3 text-left overflow-y-auto max-h-52 mb-4 border border-slate-200">
+          <div class="text-xs font-black text-slate-700 mb-2">📝 錯題回顧</div>
+          <div id="wrong-list" class="space-y-1.5 text-xs text-slate-700 font-medium"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="customize-btn" type="button"
+            class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-900 font-black text-sm sm:text-base py-3 rounded-2xl border-2 border-slate-300">
+            🎨 更換造型
+          </button>
+          <button id="restart-btn" type="button"
+            class="btn-3d bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 text-white font-black text-sm sm:text-base py-3 rounded-2xl border-2 border-emerald-200">
+            再玩一場 🔄
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 全域常數、狀態與 DOM 參考
+    // =========================================================================
+    const UNIFIED_MAX_HP = 10;
+    const ARENA_RADIUS = 24;
+    const PLAYER_RADIUS = 0.65;
+    const PLAYER_EYE_HEIGHT = 1.65;
+
+    const SKIN_COLORS = [
+      { label: '暖白', hex: 0xfed7aa, css: '#fed7aa' },
+      { label: '健康', hex: 0xf1c27d, css: '#f1c27d' },
+      { label: '小麥', hex: 0xd9a066, css: '#d9a066' },
+      { label: '古銅', hex: 0xb87333, css: '#b87333' },
+      { label: '冰藍', hex: 0xbae6fd, css: '#bae6fd' },
+    ];
+    const FACE_OPTIONS = [
+      { id: 'smile', label: '😊 微笑' },
+      { id: 'cute', label: '🥺 豆豆眼' },
+      { id: 'fierce', label: '😠 熱血' },
+      { id: 'cool', label: '😎 墨鏡' },
+      { id: 'wink', label: '😉 眨眼' },
+      { id: 'wow', label: '😲 驚訝' },
+    ];
+    const SHIRT_COLORS = [
+      { label: '紫袍', hex: 0x6d28d9, css: '#6d28d9' },
+      { label: '天藍', hex: 0x0284c7, css: '#0284c7' },
+      { label: '緋紅', hex: 0xe11d48, css: '#e11d48' },
+      { label: '翠綠', hex: 0x059669, css: '#059669' },
+      { label: '琥珀', hex: 0xd97706, css: '#d97706' },
+      { label: '深黑', hex: 0x1e293b, css: '#1e293b' },
+    ];
+    const HAT_OPTIONS = [
+      { id: 'wizard', label: '🧙 巫師帽' },
+      { id: 'crown', label: '👑 皇冠' },
+      { id: 'cat', label: '🐱 貓耳' },
+      { id: 'goggles', label: '🥽 護目鏡' },
+      { id: 'none', label: '無' },
+    ];
+    const WAND_STYLES = [
+      { id: 'elder', label: '接骨木魔杖' },
+      { id: 'holly', label: '冬青木經典' },
+      { id: 'vine', label: '籐木螺旋' },
+      { id: 'yew', label: '蛇木骨節' },
+    ];
+    const WAND_BODY_COLORS = [
+      { label: '核桃木', hex: 0x6b4423, css: '#6b4423' },
+      { label: '黑檀木', hex: 0x1e293b, css: '#1e293b' },
+      { label: '橡木', hex: 0x9c6644, css: '#9c6644' },
+      { label: '象牙白', hex: 0xe2e8f0, css: '#e2e8f0' },
+      { label: '深紅木', hex: 0x7f1d1d, css: '#7f1d1d' },
+    ];
+    const WAND_CRYSTAL_COLORS = [
+      { label: '星辰紫', hex: 0xa855f7, css: '#a855f7' },
+      { label: '極光藍', hex: 0x38bdf8, css: '#38bdf8' },
+      { label: '烈焰紅', hex: 0xf43f5e, css: '#f43f5e' },
+      { label: '翡翠綠', hex: 0x10b981, css: '#10b981' },
+      { label: '聖光金', hex: 0xfacc15, css: '#facc15' },
+      { label: '冰霜白', hex: 0xf8fafc, css: '#f8fafc' },
+    ];
+
+    const customization = {
+      name: '小法師',
+      skinColor: SKIN_COLORS[0].hex,
+      face: FACE_OPTIONS[0].id,
+      shirtColor: SHIRT_COLORS[0].hex,
+      hat: 'wizard',
+      wandStyle: WAND_STYLES[0].id,
+      wandBodyColor: WAND_BODY_COLORS[0].hex,
+      wandCrystal: WAND_CRYSTAL_COLORS[0],
+    };
+
+    const state = {
+      running: false,
+      score: 0,
+      kills: 0,
+      correctCount: 0,
+      totalAttempts: 0,
+      wrongLog: [],
+      targetedId: null,
+      lookMode: 'drag',
+      roomCode: '5012',
+      useBroadcast: false,
+    };
+
+    let soundEnabled = true;
+    let bc = null;
+
+    // Firebase 連線狀態
+    const DEFAULT_FIREBASE_URL = 'https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    let fbApp = null;
+    let fbDb = null;
+    let fbRoomRef = null;
+    let fbMyRef = null;
+    let fbShotsRef = null;
+    let fbSyncTimer = 0;
+    const myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
+    let myQuestion = null;
+    const remotePlayers = new Map();
+
+    const canvasMount = document.getElementById('canvas-mount');
+    const labelsLayer = document.getElementById('labels-layer');
+    const crosshairEl = document.getElementById('crosshair');
+    const damageFlash = document.getElementById('damage-flash');
+    const topHintEl = document.getElementById('top-hint');
+    const hudLeftEl = document.getElementById('hud-left');
+    const hudRightEl = document.getElementById('hud-right');
+    const hudBottom = document.getElementById('hud-bottom');
+    const hudHpBar = document.getElementById('hud-hp-bar');
+    const hudHpText = document.getElementById('hud-hp-text');
+    const hudKillsEl = document.getElementById('hud-kills');
+    const hudScoreEl = document.getElementById('hud-score');
+    const killFeed = document.getElementById('kill-feed');
+    const toastEl = document.getElementById('toast');
+    const toastText = document.getElementById('toast-text');
+    const targetBanner = document.getElementById('target-banner');
+    const targetNameEl = document.getElementById('target-name');
+    const targetQEl = document.getElementById('target-q');
+    const answerForm = document.getElementById('answer-form');
+    const answerInput = document.getElementById('answer-input');
+    const lookModeBtn = document.getElementById('look-mode-btn');
+    const radarCanvas = document.getElementById('radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    // =========================================================================
+    // 2. Web Audio API 合成音效
+    // =========================================================================
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    function playTone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+    const SoundFX = {
+      castSpell: () => playTone(660, 1240, 0.18, 'triangle', 0.16),
+      hit: () => playTone(520, 220, 0.14, 'square', 0.12),
+      ko: () => { playTone(523, 784, 0.16, 'triangle', 0.16); setTimeout(() => playTone(784, 1046, 0.24, 'triangle', 0.16), 90); },
+      wrong: () => playTone(190, 130, 0.2, 'sawtooth', 0.11),
+      hurt: () => playTone(160, 80, 0.22, 'sawtooth', 0.15),
+      victory: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f * 1.05, 0.24, 'triangle', 0.14), i * 110)),
+    };
+
+    // =========================================================================
+    // 3. UI 輔助函式
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, colorClass = 'text-white') {
+      toastText.textContent = msg;
+      toastText.className = `bg-slate-900/90 text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl ${colorClass}`;
+      toastEl.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 1800);
+    }
+
+    function addKillFeed(text, colorClass = 'text-white') {
+      const row = document.createElement('div');
+      row.className = `bg-slate-900/80 backdrop-blur-sm text-[11px] font-bold px-2.5 py-1 rounded-xl border border-white/20 shadow ${colorClass}`;
+      row.textContent = text;
+      killFeed.prepend(row);
+      while (killFeed.children.length > 4) killFeed.lastChild.remove();
+      setTimeout(() => row.remove(), 6000);
+    }
+
+    function triggerHurtFlash() {
+      damageFlash.style.opacity = '1';
+      setTimeout(() => { damageFlash.style.opacity = '0'; }, 180);
+    }
+
+    function triggerShake() {
+      const el = document.getElementById('game-container');
+      el.classList.remove('shaking');
+      void el.offsetWidth;
+      el.classList.add('shaking');
+    }
+
+    function spawnDamagePopup(x, y, text) {
+      const el = document.createElement('div');
+      el.className = 'dmg-popup';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.textContent = text;
+      labelsLayer.appendChild(el);
+      setTimeout(() => el.remove(), 880);
+    }
+
+    // =========================================================================
+    // 4. 五年級數學題庫與等價判題
+    // =========================================================================
+    const QUESTION_BANK = [
+      { q: '1.2 + 2.8 = ?', ans: 4, disp: '4' },
+      { q: '5.4 - 1.9 = ?', ans: 3.5, disp: '3.5' },
+      { q: '0.6 × 7 = ?', ans: 4.2, disp: '4.2' },
+      { q: '2.5 × 4 = ?', ans: 10, disp: '10' },
+      { q: '3.6 ÷ 0.6 = ?', ans: 6, disp: '6' },
+      { q: '4.8 ÷ 4 = ?', ans: 1.2, disp: '1.2' },
+      { q: '1/2 + 1/4 = ?', ans: 0.75, disp: '3/4' },
+      { q: '1/3 + 1/6 = ?', ans: 0.5, disp: '1/2' },
+      { q: '3/4 - 1/2 = ?', ans: 0.25, disp: '1/4' },
+      { q: '2/5 + 1/5 = ?', ans: 0.6, disp: '3/5' },
+      { q: '5/6 - 1/3 = ?', ans: 0.5, disp: '1/2' },
+      { q: '1/2 + 1/5 = ?', ans: 0.7, disp: '7/10' },
+      { q: '180° - 65° = ?', ans: 115, disp: '115' },
+      { q: '直角 + 35° = ?', ans: 125, disp: '125' },
+      { q: '長3 寬4 高2 體積=?', ans: 24, disp: '24' },
+      { q: '邊長3 正方體體積=?', ans: 27, disp: '27' },
+      { q: '1.5 + 0.75 = ?', ans: 2.25, disp: '2.25' },
+      { q: '0.8 × 5 = ?', ans: 4, disp: '4' },
+      { q: '7.2 ÷ 8 = ?', ans: 0.9, disp: '0.9' },
+      { q: '2 - 0.65 = ?', ans: 1.35, disp: '1.35' },
+    ];
+
+    function pickQuestion(usedSet) {
+      const pool = QUESTION_BANK.filter((item) => !usedSet.has(item.q));
+      const list = pool.length > 0 ? pool : QUESTION_BANK;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function parseAnswerValue(str) {
+      const s = str.trim().replace(/\s+/g, '');
+      if (!s) return NaN;
+      if (s.includes('/')) {
+        const parts = s.split('/');
+        if (parts.length !== 2) return NaN;
+        const a = Number(parts[0]);
+        const b = Number(parts[1]);
+        if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) return NaN;
+        return a / b;
+      }
+      return Number(s);
+    }
+
+    function isAnswerMatch(userVal, targetAns) {
+      return Math.abs(userVal - targetAns) < 0.015;
+    }
+
+    // =========================================================================
+    // 5. Three.js 場景、燈光、圍牆與可進入建築／階梯／地道
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 38, 92);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    canvasMount.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 0.85);
+    sun.position.set(18, 32, 20);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    // 草地競技場地面
+    const floorGeo = new THREE.PlaneGeometry(ARENA_RADIUS * 2.2, ARENA_RADIUS * 2.2);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    scene.add(new THREE.GridHelper(ARENA_RADIUS * 2, 24, 0x16a34a, 0x22c55e));
+
+    const obstacles = [];
+    const obstacleMeshes = [];
+    const walkables = [];
+
+    function addObstacle(x, y, z, w, h, d, color, isWalkable = false) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y + h / 2, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      obstacleMeshes.push(mesh);
+
+      const box = {
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minY: y,
+        maxY: y + h,
+        minZ: z - d / 2,
+        maxZ: z + d / 2,
+      };
+      if (isWalkable) {
+        walkables.push(box);
+      } else {
+        obstacles.push(box);
+      }
+      return mesh;
+    }
+
+    function addTrimmedWall(x, y, z, w, h, d, color) {
+      addObstacle(x, y, z, w, h, d, color, false);
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+      );
+      cap.position.set(x, y + h + 0.12, z);
+      scene.add(cap);
+    }
+
+    // 地圖四周城堡圍牆與四角紫頂塔柱
+    const W_H = 5.0;
+    const W_T = 1.6;
+    const R = ARENA_RADIUS;
+    addTrimmedWall(0, 0, -R, R * 2, W_H, W_T, 0x64748b);
+    addTrimmedWall(0, 0, R, R * 2, W_H, W_T, 0x64748b);
+    addTrimmedWall(-R, 0, 0, W_T, W_H, R * 2, 0x64748b);
+    addTrimmedWall(R, 0, 0, W_T, W_H, R * 2, 0x64748b);
+    [[-R, -R], [R, -R], [-R, R], [R, R]].forEach(([tx, tz]) => {
+      addObstacle(tx, 0, tz, 3.2, 6.8, 3.2, 0x475569, false);
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 3.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0x6d28d9 })
+      );
+      cone.position.set(tx, 8.4, tz);
+      cone.rotation.y = Math.PI / 4;
+      scene.add(cone);
+    });
+
+    // 可進入的魔法小屋（左：藍紫尖頂，右：紅尖頂）
+    function buildCabin(cx, cz, roofColor) {
+      addTrimmedWall(cx - 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
+      addTrimmedWall(cx + 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
+      addTrimmedWall(cx - 1.7, 0, cz - 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
+      addTrimmedWall(cx + 1.7, 0, cz - 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
+      addTrimmedWall(cx - 1.7, 0, cz + 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
+      addTrimmedWall(cx + 1.7, 0, cz + 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.5, 2.8, 4),
+        new THREE.MeshStandardMaterial({ color: roofColor })
+      );
+      roof.position.set(cx, 5.4, cz);
+      roof.rotation.y = Math.PI / 4;
+      scene.add(roof);
+    }
+    buildCabin(-13, -10, 0x4f46e5);
+    buildCabin(13, -10, 0xdc2626);
+
+    // 開放式石砌地道（中央與左右兩側）
+    function buildTunnel(cx, cz, length, width, horizontal) {
+      const h = 3.2;
+      if (horizontal) {
+        addTrimmedWall(cx, 0, cz - width / 2, length, h, 0.7, 0x94a3b8);
+        addTrimmedWall(cx, 0, cz + width / 2, length, h, 0.7, 0x94a3b8);
+        addObstacle(cx, h, cz, length, 0.5, width + 0.8, 0x64748b, true);
+      } else {
+        addTrimmedWall(cx - width / 2, 0, cz, 0.7, h, length, 0x94a3b8);
+        addTrimmedWall(cx + width / 2, 0, cz, 0.7, h, length, 0x94a3b8);
+        addObstacle(cx, h, cz, width + 0.8, 0.5, length, 0x64748b, true);
+      }
+    }
+    buildTunnel(0, 6.5, 8.5, 4.2, true);
+    buildTunnel(-14, 5.5, 8.0, 4.0, false);
+    buildTunnel(14, 5.5, 8.0, 4.0, false);
+
+    // 可走上去的階梯高台
+    function buildStairPlatform(cx, cz, dirX) {
+      for (let i = 0; i < 4; i++) {
+        addObstacle(cx + dirX * (i * 1.15), 0, cz, 1.2, (i + 1) * 0.65, 3.0, 0xd97706, true);
+      }
+      addObstacle(cx + dirX * 5.6, 0, cz, 3.8, 2.6, 4.2, 0xb45309, true);
+    }
+    buildStairPlatform(-10, -17, 1);
+    buildStairPlatform(10, -17, -1);
+
+    // 木箱堆掩體
+    [[-6, -3], [6, -3], [-6, 12], [6, 12], [0, -12]].forEach(([bx, bz]) => {
+      addObstacle(bx, 0, bz, 2.0, 1.6, 2.0, 0xa16207, false);
+      addObstacle(bx + 0.3, 1.6, bz - 0.2, 1.2, 1.1, 1.2, 0xca8a04, false);
+    });
+
+    // 地圖四個角落的 L 型石砌掩體與補給箱
+    [
+      [-18.5, -18.5, 1, 1],
+      [18.5, -18.5, -1, 1],
+      [-18.5, 18.5, 1, -1],
+      [18.5, 18.5, -1, -1],
+    ].forEach(([cx, cz, sx, sz]) => {
+      addTrimmedWall(cx + sx * 1.4, 0, cz, 3.6, 2.4, 0.7, 0x64748b);
+      addTrimmedWall(cx, 0, cz + sz * 1.4, 0.7, 2.4, 3.6, 0x64748b);
+      addObstacle(cx + sx * 1.2, 0, cz + sz * 1.2, 1.4, 1.2, 1.4, 0xb45309, false);
+    });
+
+    // 場地精緻化裝飾：十字石板步道、浮動白雲與草地花叢
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+    const pathNS = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, ARENA_RADIUS * 1.9), pathMat);
+    pathNS.position.set(0, 0.03, 0);
+    pathNS.receiveShadow = true;
+    scene.add(pathNS);
+    const pathEW = new THREE.Mesh(new THREE.BoxGeometry(ARENA_RADIUS * 1.9, 0.06, 3.2), pathMat);
+    pathEW.position.set(0, 0.03, 0);
+    pathEW.receiveShadow = true;
+    scene.add(pathEW);
+
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+    [[-16, 18, -14], [14, 21, -18], [-8, 22, 12], [18, 19, 10]].forEach(([cx, cy, cz]) => {
+      const cGroup = new THREE.Group();
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(6, 1.6, 3.4), cloudMat);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 2.8), cloudMat);
+      p2.position.set(0.8, 1.1, 0);
+      cGroup.add(p1, p2);
+      cGroup.position.set(cx, cy, cz);
+      scene.add(cGroup);
+    });
+
+    // 中央暗黑魔法高塔（縮小比例，丞悅老師站在塔頂更協調）
+    const TOWER_TOP_Y = 3.6;
+    const TOWER_Z = -0.5;
+    function buildBossTower() {
+      // 底座石階
+      addObstacle(0, 0, TOWER_Z, 5.2, 0.6, 5.2, 0x1e1b4b, false);
+      addObstacle(0, 0.6, TOWER_Z, 4.2, 0.6, 4.2, 0x312e81, false);
+      // 高塔主體
+      addObstacle(0, 1.2, TOWER_Z, 3.2, 2.4, 3.2, 0x1e293b, false);
+
+      // 四角發光暗影柱與尖刺裝飾
+      [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]].forEach(([ox, oz]) => {
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 4.1, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.5 })
+        );
+        pillar.position.set(ox, 2.05, TOWER_Z + oz);
+        scene.add(pillar);
+
+        const tip = new THREE.Mesh(
+          new THREE.ConeGeometry(0.38, 0.9, 4),
+          new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 0.85 })
+        );
+        tip.position.set(ox, 4.55, TOWER_Z + oz);
+        tip.rotation.y = Math.PI / 4;
+        scene.add(tip);
+      });
+
+      // 塔頂發光紫紅魔法陣平台
+      const topPlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.15, 2.35, 0.25, 8),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.7 })
+      );
+      topPlate.position.set(0, TOWER_TOP_Y + 0.12, TOWER_Z);
+      scene.add(topPlate);
+
+      const runeRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.9, 0.08, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      runeRing.rotation.x = Math.PI / 2;
+      runeRing.position.set(0, TOWER_TOP_Y + 0.28, TOWER_Z);
+      scene.add(runeRing);
+    }
+    buildBossTower();
+
+    function collidesWithObstacle(x, z, r) {
+      for (const ob of obstacles) {
+        if (x + r > ob.minX && x - r < ob.maxX && z + r > ob.minZ && z - r < ob.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getGroundHeight(x, z, currY) {
+      let best = 0;
+      for (const wk of walkables) {
+        if (x >= wk.minX - 0.2 && x <= wk.maxX + 0.2 && z >= wk.minZ - 0.2 && z <= wk.maxZ + 0.2) {
+          if (wk.maxY <= currY + 0.85 && wk.maxY > best) {
+            best = wk.maxY;
+          }
+        }
+      }
+      return best;
+    }
+
+    const raycaster = new THREE.Raycaster();
+    function hasLineOfSight(from, to) {
+      const dir = new THREE.Vector3().subVectors(to, from);
+      const dist = dir.length();
+      if (dist < 0.01) return true;
+      raycaster.set(from, dir.normalize());
+      raycaster.near = 0.2;
+      raycaster.far = dist - 0.2;
+      return raycaster.intersectObjects(obstacleMeshes, false).length === 0;
+    }
+
+    // =========================================================================
+    // 6. 臉部貼圖、帽子、哈利波特風 3D 魔杖與方塊角色
+    // =========================================================================
+    function createFaceTexture(faceType, skinHex) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#' + skinHex.toString(16).padStart(6, '0');
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+
+      if (faceType === 'cool') {
+        ctx.fillRect(16, 38, 40, 26);
+        ctx.fillRect(72, 38, 40, 26);
+        ctx.fillRect(56, 46, 16, 6);
+        ctx.beginPath(); ctx.moveTo(42, 88); ctx.quadraticCurveTo(64, 102, 88, 86); ctx.stroke();
+      } else if (faceType === 'fierce') {
+        ctx.beginPath(); ctx.arc(40, 52, 8, 0, Math.PI * 2); ctx.arc(88, 52, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(24, 34); ctx.lineTo(54, 46); ctx.moveTo(104, 34); ctx.lineTo(74, 46); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(40, 96); ctx.quadraticCurveTo(64, 78, 88, 96); ctx.stroke();
+      } else if (faceType === 'wink') {
+        ctx.beginPath(); ctx.arc(40, 52, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(76, 52); ctx.lineTo(100, 52); ctx.stroke();
+        ctx.beginPath(); ctx.arc(64, 78, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      } else if (faceType === 'wow') {
+        ctx.beginPath(); ctx.arc(40, 48, 9, 0, Math.PI * 2); ctx.arc(88, 48, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(64, 88, 12, 0, Math.PI * 2); ctx.stroke();
+      } else if (faceType === 'cute') {
+        ctx.beginPath(); ctx.arc(40, 50, 11, 0, Math.PI * 2); ctx.arc(88, 50, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(36, 46, 4, 0, Math.PI * 2); ctx.arc(84, 46, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(64, 84, 10, 0, Math.PI); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(40, 50, 8, 0, Math.PI * 2); ctx.arc(88, 50, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(64, 72, 24, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createHatMesh(hatType) {
+      const g = new THREE.Group();
+      if (hatType === 'wizard') {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0x4c1d95 }));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.15, 16), new THREE.MeshStandardMaterial({ color: 0x5b21b6 }));
+        cone.position.y = 0.6;
+        g.add(brim, cone);
+      } else if (hatType === 'crown') {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.25 }));
+        band.position.y = 0.14;
+        g.add(band);
+      } else if (hatType === 'cat') {
+        const earMat = new THREE.MeshStandardMaterial({ color: 0xf472b6 });
+        [-0.28, 0.28].forEach((x) => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 4), earMat);
+          ear.position.set(x, 0.2, 0);
+          g.add(ear);
+        });
+      } else if (hatType === 'goggles') {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        bar.position.set(0, -0.05, 0.36);
+        g.add(bar);
+      }
+      return g;
+    }
+
+    function createWandMesh(style, bodyHex, crystalObj) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.45, metalness: 0.1 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.22 });
+      const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.28 });
+      const gemMat = new THREE.MeshStandardMaterial({
+        color: crystalObj.hex,
+        emissive: crystalObj.hex,
+        emissiveIntensity: 1.25,
+        roughness: 0.12,
+      });
+
+      if (style === 'elder') {
+        // 接骨木魔杖：尾端雕刻球頭 + 7 顆漸縮節瘤 + 金屬環節
+        const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), darkMetalMat);
+        pommel.position.y = -0.05;
+        group.add(pommel);
+        for (let i = 0; i < 7; i++) {
+          const r = 0.068 - i * 0.0065;
+          const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), bodyMat);
+          seg.position.y = i * 0.145;
+          seg.scale.set(1.0, 1.25, 1.0);
+          group.add(seg);
+          if (i < 6) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, 0.011, 8, 16), metalMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = i * 0.145 + 0.075;
+            group.add(ring);
+          }
+        }
+      } else if (style === 'vine') {
+        // 籐木螺旋：微彎木芯 + 立體螺旋藤蔓 + 4 片魔力葉片托座
+        const corePts = [
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.015, 0.35, 0.01),
+          new THREE.Vector3(-0.012, 0.7, -0.01),
+          new THREE.Vector3(0, 0.96, 0),
+        ];
+        const shaft = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(corePts), 20, 0.036, 10, false), bodyMat);
+        group.add(shaft);
+        const pts = [];
+        for (let i = 0; i <= 32; i++) {
+          const t = i / 32;
+          const r = 0.058 * (1 - t * 0.35);
+          pts.push(new THREE.Vector3(Math.cos(t * Math.PI * 6) * r, t * 0.9, Math.sin(t * Math.PI * 6) * r));
+        }
+        const vine = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.014, 8, false),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 })
+        );
+        group.add(vine);
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
+        for (let i = 0; i < 4; i++) {
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 4), leafMat);
+          const ang = (i * Math.PI) / 2;
+          leaf.position.set(Math.cos(ang) * 0.075, 0.92, Math.sin(ang) * 0.075);
+          leaf.rotation.z = -Math.cos(ang) * 0.7;
+          leaf.rotation.x = Math.sin(ang) * 0.7;
+          group.add(leaf);
+        }
+      } else if (style === 'yew') {
+        // 蛇木骨節：明顯 S 型彎曲杖身 + 蛇形盤繞金屬握柄 + 4 根尖爪托住水晶
+        const pts = [
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.065, 0.28, 0.02),
+          new THREE.Vector3(-0.05, 0.62, -0.015),
+          new THREE.Vector3(0, 0.94, 0),
+        ];
+        const shaft = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.042, 10, false),
+          bodyMat
+        );
+        group.add(shaft);
+
+        // 蛇形盤繞金屬握柄
+        const coilPts = [];
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          const ang = t * Math.PI * 4;
+          coilPts.push(new THREE.Vector3(Math.cos(ang) * 0.056, t * 0.3, Math.sin(ang) * 0.056));
+        }
+        const coil = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts), 24, 0.012, 8, false),
+          darkMetalMat
+        );
+        group.add(coil);
+
+        // 4 根尖爪托住頂端水晶
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.22, 5), darkMetalMat);
+          claw.position.set(Math.cos(ang) * 0.075, 0.98, Math.sin(ang) * 0.075);
+          claw.rotation.z = -Math.cos(ang) * 0.38;
+          claw.rotation.x = Math.sin(ang) * 0.38;
+          group.add(claw);
+        }
+      } else {
+        // 冬青木經典：流線錐形杖身 + 波浪雕花握柄 + 雙層圓盤護手
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.054, 0.96, 14), bodyMat);
+        shaft.position.y = 0.48;
+        group.add(shaft);
+
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.28, 12), darkMetalMat);
+        handle.position.y = 0.14;
+        group.add(handle);
+
+        const guard1 = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 8, 20), metalMat);
+        guard1.rotation.x = Math.PI / 2;
+        guard1.position.y = 0.30;
+        const guard2 = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 8, 20), metalMat);
+        guard2.rotation.x = Math.PI / 2;
+        guard2.position.y = 0.34;
+        group.add(guard1, guard2);
+      }
+
+      // 頂端發光魔力核心水晶與雙層能量環（依魔杖款式搭配專屬造型）
+      let gem;
+      let halo;
+      if (style === 'elder') {
+        // 接骨木魔杖：星芒十二面體核心 + 雙層十字金色能量環
+        gem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), gemMat);
+        gem.position.y = 1.04;
+        halo = new THREE.Group();
+        halo.position.y = 1.04;
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.015, 8, 24), metalMat);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 8, 24), gemMat);
+        r2.rotation.x = Math.PI / 2;
+        halo.add(r1, r2);
+      } else if (style === 'vine') {
+        // 籐木螺旋：水滴／芽苞狀雙錐核心 + 傾斜森林能量光環
+        gem = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 12), gemMat);
+        gem.scale.set(0.88, 1.35, 0.88);
+        gem.position.y = 1.06;
+        halo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 8, 22), gemMat);
+        halo.position.y = 1.04;
+        halo.rotation.x = Math.PI / 3;
+      } else if (style === 'yew') {
+        // 蛇木骨節：尖銳菱形暗黑水晶 + 雙層交叉尖刺能量環
+        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.125, 0), gemMat);
+        gem.scale.set(0.82, 1.4, 0.82);
+        gem.position.y = 1.06;
+        halo = new THREE.Group();
+        halo.position.y = 1.06;
+        const hr1 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.016, 8, 16), gemMat);
+        hr1.rotation.y = Math.PI / 4;
+        const hr2 = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 8, 16), darkMetalMat);
+        hr2.rotation.x = Math.PI / 2.6;
+        halo.add(hr1, hr2);
+      } else {
+        // 冬青木經典：經典八面體鑽石水晶 + 優雅單層發光星環
+        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), gemMat);
+        gem.position.y = 1.04;
+        halo = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.016, 8, 22), gemMat);
+        halo.position.y = 1.04;
+      }
+      group.add(gem, halo);
+
+      group.userData = { gem, gemMat, halo };
+      return group;
+    }
+
+    function createBlockyCharacter(opts) {
+      const root = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinColor, roughness: 0.7 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirtColor, roughness: 0.6 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pantsColor || 0x1e293b, roughness: 0.8 });
+
+      const faceMat = new THREE.MeshStandardMaterial({ map: createFaceTexture(opts.faceType, opts.skinColor) });
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.9, 0.9),
+        [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]
+      );
+      head.position.y = 2.45;
+      root.add(head);
+
+      const hatSlot = new THREE.Group();
+      hatSlot.position.y = 2.9;
+      hatSlot.add(createHatMesh(opts.hatType));
+      root.add(hatSlot);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.6), shirtMat);
+      body.position.y = 1.45;
+      root.add(body);
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), shirtMat);
+      leftArm.position.set(-0.75, 1.45, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), shirtMat);
+      rightArm.position.set(0.75, 1.45, 0);
+      const wand = createWandMesh(opts.wandStyle, opts.wandBodyColor, opts.wandCrystal);
+      wand.position.set(0, -0.35, 0.3);
+      wand.rotation.x = Math.PI * 0.3;
+      rightArm.add(wand);
+      root.add(leftArm, rightArm);
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), pantsMat);
+      leftLeg.position.set(-0.26, 0.45, 0);
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), pantsMat);
+      rightLeg.position.set(0.26, 0.45, 0);
+      root.add(leftLeg, rightLeg);
+
+      root.userData = { head, body, leftArm, rightArm, leftLeg, rightLeg, hatSlot, wand, faceMat, skinMat, shirtMat };
+      return root;
+    }
+
+    // =========================================================================
+    // 7. 標題畫面 3D 預覽台與第一人稱手持魔杖
+    // =========================================================================
+    const previewStand = new THREE.Group();
+    previewStand.position.set(0.3, 0, 11.5);
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 1.6, 0.45, 24),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+    );
+    pedestal.position.y = 0.22;
+    previewStand.add(pedestal);
+    scene.add(previewStand);
+
+    const previewCharacter = createBlockyCharacter({
+      shirtColor: customization.shirtColor,
+      hatType: customization.hat,
+      skinColor: customization.skinColor,
+      faceType: customization.face,
+      wandStyle: customization.wandStyle,
+      wandBodyColor: customization.wandBodyColor,
+      wandCrystal: customization.wandCrystal,
+    });
+    previewCharacter.position.y = 0.45;
+    previewStand.add(previewCharacter);
+
+    const fpWandPivot = new THREE.Group();
+    fpWandPivot.visible = false;
+    camera.add(fpWandPivot);
+    scene.add(camera);
+
+    let fpWand = null;
+    let wandSwing = 0;
+
+    function rebuildAllCustomWands() {
+      const { rightArm } = previewCharacter.userData;
+      if (previewCharacter.userData.wand) {
+        rightArm.remove(previewCharacter.userData.wand);
+      }
+      const newPWand = createWandMesh(customization.wandStyle, customization.wandBodyColor, customization.wandCrystal);
+      newPWand.position.set(0, -0.35, 0.3);
+      newPWand.rotation.x = Math.PI * 0.3;
+      rightArm.add(newPWand);
+      previewCharacter.userData.wand = newPWand;
+
+      if (fpWand) fpWandPivot.remove(fpWand);
+      fpWand = createWandMesh(customization.wandStyle, customization.wandBodyColor, customization.wandCrystal);
+      fpWand.scale.setScalar(0.62);
+      fpWand.rotation.set(-0.28, 0.12, -0.15);
+      fpWandPivot.add(fpWand);
+    }
+    rebuildAllCustomWands();
+
+    function refreshPreviewCharacterAppearance() {
+      const ud = previewCharacter.userData;
+      ud.skinMat.color.setHex(customization.skinColor);
+      ud.shirtMat.color.setHex(customization.shirtColor);
+      if (ud.faceMat.map) ud.faceMat.map.dispose();
+      ud.faceMat.map = createFaceTexture(customization.face, customization.skinColor);
+      ud.faceMat.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 8. 魔法光束與粒子特效
+    // =========================================================================
+    const beams = [];
+    const particles = [];
+    const ambientSparkles = [];
+    let sparkleTimer = 0;
+
+    function spawnMagicBeam(fromPos, toPos, colorHex) {
+      const dist = fromPos.distanceTo(toPos);
+      const geo = new THREE.CylinderGeometry(0.08, 0.12, dist, 8);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(geo, mat);
+      const mid = new THREE.Vector3().addVectors(fromPos, toPos).multiplyScalar(0.5);
+      mesh.position.copy(mid);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(toPos, fromPos).normalize());
+      scene.add(mesh);
+
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      orb.position.copy(fromPos);
+      scene.add(orb);
+
+      beams.push({ mesh, orb, from: fromPos.clone(), to: toPos.clone(), life: 0.28, maxLife: 0.28 });
+    }
+
+    function spawnStarExplosion(pos, colorHex, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.22, 0.22),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0xfef08a })
+        );
+        m.position.copy(pos).add(new THREE.Vector3(0, 1.8, 0));
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 10, 4 + Math.random() * 6, (Math.random() - 0.5) * 10),
+          life: 0.65 + Math.random() * 0.35,
+        });
+      }
+    }
+
+    function emitWandSparkle() {
+      if (!fpWand?.userData?.gem) return;
+      const wp = new THREE.Vector3();
+      fpWand.userData.gem.getWorldPosition(wp);
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 0.05, 0.05),
+        new THREE.MeshBasicMaterial({ color: customization.wandCrystal.hex, transparent: true, opacity: 0.85 })
+      );
+      m.position.copy(wp);
+      scene.add(m);
+      ambientSparkles.push({
+        mesh: m,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6),
+        life: 0.45,
+      });
+    }
+
+    // =========================================================================
+    // 9. 玩家與無敵 NPC 魔王「丞悅老師」
+    // =========================================================================
+    const player = {
+      pos: new THREE.Vector3(0, 0, 14.5),
+      velY: 0,
+      onGround: true,
+      hp: UNIFIED_MAX_HP,
+      maxHp: UNIFIED_MAX_HP,
+      alive: true,
+      invuln: 0,
+    };
+
+    let enemies = [];
+    let bossNpc = null;
+
+    const BOSS_QUOTES = [
+      '哎唷！竟然算對了，算你厲害！',
+      '老師是無敵的啦～再來挑戰一題！',
+      '哼！小看你了，這題居然答對！',
+      '好痛喔～（其實一點都不痛，略略略）',
+      '數學變強了喔！但丞悅老師不會倒下！',
+      '哇！魔法好準，回家有偷練喔？',
+    ];
+
+    function renderBossLabel() {
+      if (!bossNpc) return;
+      const bubbleHtml = bossNpc.speechTimer > 0
+        ? `<div class="mb-1.5 bg-white text-slate-900 border-2 border-rose-500 rounded-2xl px-3 py-1 text-xs font-black shadow-xl whitespace-nowrap">💬 ${bossNpc.speechText}</div>`
+        : '';
+      const badgeBorder = bossNpc.angryTimer > 0 ? 'border-rose-500' : 'border-amber-400';
+      bossNpc.el.innerHTML = `
+        <div class="flex flex-col items-center">
+          ${bubbleHtml}
+          <div class="q-badge bg-slate-900/92 backdrop-blur-sm border-2 ${badgeBorder} rounded-2xl px-3 py-1.5 text-center shadow-2xl min-w-[150px]">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-black text-amber-300 leading-none mb-1">
+              <span>👑 魔王｜丞悅老師</span>
+              <span class="bg-rose-500 text-white px-1.5 py-0.5 rounded-full text-[9px]">無敵</span>
+            </div>
+            <div class="w-full h-2 bg-gradient-to-r from-amber-400 via-yellow-300 to-rose-400 rounded-full mb-1 border border-white/40"></div>
+            <div class="text-xs sm:text-sm font-black text-yellow-200 whitespace-nowrap">${bossNpc.question.q}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setBossFace(faceType) {
+      if (!bossNpc?.mesh?.userData?.faceMat) return;
+      const fm = bossNpc.mesh.userData.faceMat;
+      if (fm.map) fm.map.dispose();
+      fm.map = createFaceTexture(faceType, 0xfed7aa);
+      fm.needsUpdate = true;
+    }
+
+    function spawnBossNpc() {
+      if (bossNpc) {
+        scene.remove(bossNpc.mesh);
+        bossNpc.el.remove();
+        bossNpc = null;
+      }
+
+      const mesh = createBlockyCharacter({
+        shirtColor: 0x0f172a,
+        hatType: 'crown',
+        skinColor: 0x334155,
+        faceType: 'fierce',
+        wandStyle: 'yew',
+        wandBodyColor: 0x020617,
+        wandCrystal: { label: '深淵紅', hex: 0xf43f5e, css: '#f43f5e' },
+        pantsColor: 0x020617,
+      });
+
+      // 魔王披風（背後飄揚）
+      const cape = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 2.1, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x4c1d95, emissive: 0x3b0764, emissiveIntensity: 0.35, roughness: 0.6 })
+      );
+      cape.position.set(0, 1.45, -0.46);
+      cape.rotation.x = 0.22;
+      mesh.add(cape);
+
+      // 霸氣雙肩盔甲與尖刺
+      [-0.82, 0.82].forEach((sx) => {
+        const pauldron = new THREE.Mesh(
+          new THREE.ConeGeometry(0.42, 0.65, 4),
+          new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.6, roughness: 0.25 })
+        );
+        pauldron.position.set(sx, 2.08, 0);
+        pauldron.rotation.z = sx > 0 ? -0.45 : 0.45;
+        mesh.add(pauldron);
+      });
+
+      // 魔王雙角（彎曲黑曜石角）
+      [-0.45, 0.45].forEach((hx) => {
+        const horn = new THREE.Mesh(
+          new THREE.ConeGeometry(0.14, 0.72, 6),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xbe123c, emissiveIntensity: 0.4, metalness: 0.7 })
+        );
+        horn.position.set(hx, 3.22, 0.05);
+        horn.rotation.z = hx > 0 ? -0.42 : 0.42;
+        mesh.add(horn);
+      });
+
+      // 頭頂紅光雙眼特效
+      [-0.18, 0.18].forEach((ex) => {
+        const eyeGlow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.08, 0.05),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+        );
+        eyeGlow.position.set(ex, 2.52, 0.47);
+        mesh.add(eyeGlow);
+      });
+
+      // 身後浮動暗黑魔法環
+      const bossAura = new THREE.Mesh(
+        new THREE.TorusGeometry(1.3, 0.055, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      bossAura.position.set(0, 1.85, -0.78);
+      mesh.add(bossAura);
+
+      mesh.scale.setScalar(1.22);
+      mesh.position.set(0, TOWER_TOP_Y + 0.26, TOWER_Z);
+      scene.add(mesh);
+
+      const el = document.createElement('div');
+      el.className = 'nameplate';
+      el.style.display = 'none';
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (state.running && bossNpc?.visibleToPlayer) {
+          setTarget('boss_npc');
+          answerInput.focus();
+        }
+      });
+      labelsLayer.appendChild(el);
+
+      bossNpc = {
+        id: 'boss_npc',
+        name: '丞悅老師',
+        mesh,
+        el,
+        bossAura,
+        baseY: TOWER_TOP_Y + 0.26,
+        question: pickQuestion(new Set()),
+        visibleToPlayer: false,
+        angryTimer: 0,
+        speechTimer: 0,
+        speechText: '',
+        bounceY: 0,
+      };
+      renderBossLabel();
+    }
+
+    function renderEnemyLabel(e) {
+      const pct = Math.max(0, (e.hp / e.maxHp) * 100);
+      const barColor = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
+      e.el.innerHTML = `
+        <div class="q-badge bg-slate-900/90 backdrop-blur-sm border-2 border-white/80 rounded-2xl px-2.5 py-1.5 text-center shadow-xl min-w-[132px]">
+          <div class="flex items-center justify-between gap-2 text-[10px] font-black text-sky-200 leading-none mb-1">
+            <span>${e.name}</span>
+            <span class="tabular-nums text-white">${e.hp}/${e.maxHp}</span>
+          </div>
+          <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden mb-1 border border-white/25">
+            <div style="width:${pct}%; background:${barColor}; height:100%; transition:width 0.2s ease;"></div>
+          </div>
+          <div class="text-xs sm:text-sm font-black text-yellow-300 whitespace-nowrap">${e.question.q}</div>
+        </div>
+      `;
+    }
+
+    function setTarget(enemyId) {
+      state.targetedId = enemyId;
+      enemies.forEach((e) => {
+        e.el.classList.toggle('targeted', e.id === enemyId);
+      });
+      if (bossNpc) {
+        bossNpc.el.classList.toggle('targeted', enemyId === 'boss_npc');
+      }
+      if (enemyId === 'boss_npc' && bossNpc) {
+        targetBanner.classList.remove('hidden');
+        targetNameEl.textContent = '👑 丞悅老師 (無敵)';
+        targetQEl.textContent = bossNpc.question.q;
+        return;
+      }
+      const target = enemies.find((e) => e.id === enemyId && e.alive);
+      if (target) {
+        targetBanner.classList.remove('hidden');
+        targetNameEl.textContent = `${target.name} (${target.hp}/${target.maxHp})`;
+        targetQEl.textContent = target.question.q;
+      } else {
+        targetBanner.classList.add('hidden');
+      }
+    }
+
+    function spawnAllEnemies() {
+      enemies.forEach((e) => {
+        scene.remove(e.mesh);
+        e.el.remove();
+      });
+      enemies = [];
+      // 場上只保留無敵 NPC 魔王「丞悅老師」，沒有其他 AI 機器人
+      spawnBossNpc();
+    }
+
+    // 建立或更新遠端同學的 3D 角色與頭頂題目
+    function upsertRemotePlayer(uid, data) {
+      if (uid === myPlayerId || !data) return;
+      let rp = remotePlayers.get(uid);
+      if (!rp) {
+        const crystalObj = WAND_CRYSTAL_COLORS.find((c) => c.hex === data.wandCrystalHex) || WAND_CRYSTAL_COLORS[0];
+        const mesh = createBlockyCharacter({
+          shirtColor: data.shirtColor ?? 0x6d28d9,
+          hatType: data.hat ?? 'wizard',
+          skinColor: data.skinColor ?? 0xfed7aa,
+          faceType: data.face ?? 'smile',
+          wandStyle: data.wandStyle ?? 'elder',
+          wandBodyColor: data.wandBodyColor ?? 0x6b4423,
+          wandCrystal: crystalObj,
+        });
+        mesh.position.set(data.x || 0, data.y || 0, data.z || 0);
+        scene.add(mesh);
+
+        const el = document.createElement('div');
+        el.className = 'nameplate';
+        el.style.display = 'none';
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (state.running && rp.visibleToPlayer && rp.alive) {
+            setTarget(uid);
+            answerInput.focus();
+          }
+        });
+        labelsLayer.appendChild(el);
+
+        const qObj = QUESTION_BANK[data.qIndex % QUESTION_BANK.length] || QUESTION_BANK[0];
+        rp = {
+          id: uid,
+          name: data.name || '同學',
+          mesh,
+          el,
+          hp: data.hp ?? UNIFIED_MAX_HP,
+          maxHp: UNIFIED_MAX_HP,
+          alive: (data.hp ?? UNIFIED_MAX_HP) > 0,
+          question: qObj,
+          visibleToPlayer: false,
+          targetPos: new THREE.Vector3(data.x || 0, data.y || 0, data.z || 0),
+          targetYaw: data.yaw || 0,
+          wandCrystalHex: crystalObj.hex,
+        };
+        remotePlayers.set(uid, rp);
+        renderEnemyLabel(rp);
+        addKillFeed(`🧙 ${rp.name} 加入了房間 ${state.roomCode}`, 'text-emerald-300');
+      } else {
+        rp.targetPos.set(data.x || 0, data.y || 0, data.z || 0);
+        rp.targetYaw = data.yaw || 0;
+        const newHp = data.hp ?? rp.hp;
+        const newQ = QUESTION_BANK[data.qIndex % QUESTION_BANK.length] || rp.question;
+        const changed = newHp !== rp.hp || newQ.q !== rp.question.q;
+        rp.hp = newHp;
+        rp.alive = newHp > 0;
+        rp.question = newQ;
+        rp.mesh.visible = rp.alive;
+        if (!rp.alive) rp.el.style.display = 'none';
+        if (changed) {
+          renderEnemyLabel(rp);
+          if (state.targetedId === uid) {
+            targetNameEl.textContent = `${rp.name} (${rp.hp}/${rp.maxHp})`;
+            targetQEl.textContent = rp.question.q;
+          }
+        }
+      }
+    }
+
+    function removeRemotePlayer(uid) {
+      const rp = remotePlayers.get(uid);
+      if (!rp) return;
+      scene.remove(rp.mesh);
+      rp.el.remove();
+      remotePlayers.delete(uid);
+      if (state.targetedId === uid) setTarget(null);
+      addKillFeed(`👋 ${rp.name} 離開了房間`, 'text-slate-300');
+    }
+
+    function cleanupFirebaseRoom() {
+      if (fbShotsRef) { fbShotsRef.off(); fbShotsRef = null; }
+      if (fbRoomRef) { fbRoomRef.child('players').off(); fbRoomRef = null; }
+      if (fbMyRef) { fbMyRef.remove().catch(() => {}); fbMyRef = null; }
+      remotePlayers.forEach((_, uid) => removeRemotePlayer(uid));
+    }
+
+    function connectFirebaseRoom(roomCode, rawUrl) {
+      cleanupFirebaseRoom();
+      const dbUrl = (rawUrl || DEFAULT_FIREBASE_URL).trim();
+      if (!dbUrl || typeof firebase === 'undefined') return;
+      try {
+        if (!fbApp) {
+          fbApp = firebase.apps?.length ? firebase.app() : firebase.initializeApp({ databaseURL: dbUrl });
+        }
+        fbDb = firebase.database();
+        fbRoomRef = fbDb.ref(`rooms/${roomCode}`);
+        fbMyRef = fbRoomRef.child(`players/${myPlayerId}`);
+        fbShotsRef = fbRoomRef.child('shots');
+
+        myQuestion = pickQuestion(new Set());
+        const myQIdx = Math.max(0, QUESTION_BANK.indexOf(myQuestion));
+
+        fbMyRef.set({
+          name: customization.name,
+          skinColor: customization.skinColor,
+          face: customization.face,
+          shirtColor: customization.shirtColor,
+          hat: customization.hat,
+          wandStyle: customization.wandStyle,
+          wandBodyColor: customization.wandBodyColor,
+          wandCrystalHex: customization.wandCrystal.hex,
+          x: player.pos.x,
+          y: player.pos.y,
+          z: player.pos.z,
+          yaw: camYaw,
+          hp: player.hp,
+          qIndex: myQIdx,
+          updatedAt: firebase.database.ServerValue.TIMESTAMP,
+        });
+        fbMyRef.onDisconnect().remove();
+
+        const playersRef = fbRoomRef.child('players');
+        playersRef.on('child_added', (snap) => upsertRemotePlayer(snap.key, snap.val()));
+        playersRef.on('child_changed', (snap) => upsertRemotePlayer(snap.key, snap.val()));
+        playersRef.on('child_removed', (snap) => removeRemotePlayer(snap.key));
+
+        const joinTime = Date.now();
+        fbShotsRef.orderByChild('ts').startAt(joinTime).on('child_added', (snap) => {
+          const shot = snap.val();
+          if (!shot || shot.shooterId === myPlayerId) return;
+          const shooter = remotePlayers.get(shot.shooterId);
+          const fromPos = shooter ? shooter.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)) : new THREE.Vector3(0, 2, 0);
+          if (shot.targetId === myPlayerId) {
+            spawnMagicBeam(fromPos, player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), shot.colorHex || 0xa855f7);
+            damagePlayer({ name: shot.shooterName || '同學' });
+            myQuestion = pickQuestion(new Set([myQuestion?.q]));
+            if (fbMyRef) {
+              fbMyRef.update({ hp: player.hp, qIndex: Math.max(0, QUESTION_BANK.indexOf(myQuestion)) });
+            }
+          } else {
+            const target = remotePlayers.get(shot.targetId);
+            if (target) {
+              spawnMagicBeam(fromPos, target.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), shot.colorHex || 0xa855f7);
+              spawnStarExplosion(target.mesh.position, shot.colorHex || 0xa855f7, 14);
+            }
+          }
+        });
+        showToast(`✅ 已連線至 Firebase 房間 ${roomCode}`, 'text-emerald-300');
+      } catch (err) {
+        console.error('Firebase connect error:', err);
+        showToast('⚠️ Firebase 連線失敗，請檢查網址與規則', 'text-rose-300');
+      }
+    }
+
+    function updateHud() {
+      const pct = Math.max(0, (player.hp / player.maxHp) * 100);
+      hudHpBar.style.width = `${pct}%`;
+      hudHpBar.className = pct > 50
+        ? 'h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200'
+        : pct > 25
+          ? 'h-full bg-gradient-to-r from-amber-300 to-yellow-500 transition-all duration-200'
+          : 'h-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-200';
+      hudHpText.textContent = `${player.hp}/${player.maxHp}`;
+      hudKillsEl.textContent = state.kills;
+      hudScoreEl.textContent = state.score;
+    }
+
+    function damagePlayer(attacker) {
+      if (!state.running || !player.alive || player.invuln > 0) return;
+      player.hp = Math.max(0, player.hp - 1);
+      player.invuln = 0.9;
+      SoundFX.hurt();
+      triggerHurtFlash();
+      triggerShake();
+      addKillFeed(`⚠️ ${attacker.name} 攻擊了你（-1 HP）`, 'text-rose-300');
+      updateHud();
+      if (player.hp <= 0) {
+        player.alive = false;
+        endGame(false);
+      }
+    }
+
+    // =========================================================================
+    // 10. 判題、揮動魔法棒施法邏輯（每答對扣 1 血 + 浮動 -1）
+    // =========================================================================
+    function handleAnswerSubmit(e) {
+      e.preventDefault();
+      if (!state.running || !player.alive) return;
+      const raw = answerInput.value.trim();
+      if (!raw) return;
+
+      const userVal = parseAnswerValue(raw);
+      if (!Number.isFinite(userVal)) {
+        SoundFX.wrong();
+        showToast('請輸入數字或分數（例如 4.2 或 3/4）', 'text-amber-300');
+        return;
+      }
+
+      const visibleAlive = enemies.filter((en) => en.alive && en.visibleToPlayer);
+      const visibleRemote = Array.from(remotePlayers.values()).filter((rp) => rp.alive && rp.visibleToPlayer);
+      const bossVisible = Boolean(bossNpc && bossNpc.visibleToPlayer);
+      if (visibleAlive.length === 0 && visibleRemote.length === 0 && !bossVisible) {
+        SoundFX.wrong();
+        showToast('目前看不到「丞悅老師」或其他同學，請繞過掩體！', 'text-sky-300');
+        return;
+      }
+
+      state.totalAttempts += 1;
+
+      // 先檢查是否命中無敵 NPC 魔王「丞悅老師」
+      if (bossVisible && isAnswerMatch(userVal, bossNpc.question.ans)) {
+        SoundFX.castSpell();
+        wandSwing = 1.0;
+        if (fpWand?.userData?.gemMat) {
+          fpWand.userData.gemMat.emissiveIntensity = 3.2;
+          setTimeout(() => {
+            if (fpWand?.userData?.gemMat) fpWand.userData.gemMat.emissiveIntensity = 1.15;
+          }, 160);
+        }
+
+        const tipWorldPos = new THREE.Vector3();
+        fpWand.userData.gem.getWorldPosition(tipWorldPos);
+        spawnMagicBeam(tipWorldPos, bossNpc.mesh.position, customization.wandCrystal.hex);
+        spawnStarExplosion(bossNpc.mesh.position, 0xf43f5e, 24);
+        triggerShake();
+
+        // 在頭頂顯示無敵提示文字
+        const pVec = bossNpc.mesh.position.clone().add(new THREE.Vector3(0, 4.8, 0));
+        pVec.project(camera);
+        if (pVec.z < 1) {
+          const sx = pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2);
+          const sy = -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2);
+          spawnDamagePopup(sx, sy, '無敵!');
+        }
+
+        // 切換生氣臉、彈出講話泡泡與換新題目
+        bossNpc.angryTimer = 2.6;
+        bossNpc.speechTimer = 3.0;
+        bossNpc.bounceY = 0.65;
+        bossNpc.speechText = BOSS_QUOTES[Math.floor(Math.random() * BOSS_QUOTES.length)];
+        setBossFace('fierce');
+
+        const used = new Set([bossNpc.question.q]);
+        bossNpc.question = pickQuestion(used);
+        renderBossLabel();
+        if (state.targetedId === 'boss_npc') {
+          targetQEl.textContent = bossNpc.question.q;
+        }
+
+        state.correctCount += 1;
+        state.score += 100;
+        answerInput.value = '';
+        SoundFX.hit();
+        addKillFeed(`👑 丞悅老師：「${bossNpc.speechText}」`, 'text-rose-300');
+        updateHud();
+        return;
+      }
+
+      // 檢查是否命中其他連線同學
+      let remoteTarget = null;
+      const lockedRemote = visibleRemote.find((rp) => rp.id === state.targetedId);
+      if (lockedRemote && isAnswerMatch(userVal, lockedRemote.question.ans)) {
+        remoteTarget = lockedRemote;
+      } else {
+        remoteTarget = visibleRemote.find((rp) => isAnswerMatch(userVal, rp.question.ans)) || null;
+      }
+
+      if (remoteTarget) {
+        SoundFX.castSpell();
+        wandSwing = 1.0;
+        const tipWorldPos = new THREE.Vector3();
+        fpWand.userData.gem.getWorldPosition(tipWorldPos);
+        spawnMagicBeam(tipWorldPos, remoteTarget.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), customization.wandCrystal.hex);
+        spawnStarExplosion(remoteTarget.mesh.position, customization.wandCrystal.hex, 20);
+        triggerShake();
+
+        const pVec = remoteTarget.mesh.position.clone().add(new THREE.Vector3(0, 2.8, 0));
+        pVec.project(camera);
+        if (pVec.z < 1) {
+          spawnDamagePopup(
+            pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2),
+            -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2),
+            '-1'
+          );
+        }
+
+        const nextHp = Math.max(0, remoteTarget.hp - 1);
+        const used = new Set([remoteTarget.question.q]);
+        const nextQ = pickQuestion(used);
+        const nextQIdx = Math.max(0, QUESTION_BANK.indexOf(nextQ));
+
+        if (fbRoomRef && fbShotsRef) {
+          fbShotsRef.push({
+            shooterId: myPlayerId,
+            shooterName: customization.name,
+            targetId: remoteTarget.id,
+            colorHex: customization.wandCrystal.hex,
+            ts: Date.now(),
+          });
+          fbRoomRef.child(`players/${remoteTarget.id}`).update({ hp: nextHp, qIndex: nextQIdx });
+        }
+
+        state.correctCount += 1;
+        state.score += 100;
+        answerInput.value = '';
+        if (nextHp <= 0) {
+          state.kills += 1;
+          state.score += 200;
+          SoundFX.ko();
+          addKillFeed(`✨ ${customization.name} 淘汰了 ${remoteTarget.name}！`, 'text-yellow-300');
+          if (state.targetedId === remoteTarget.id) setTarget(null);
+        } else {
+          SoundFX.hit();
+          addKillFeed(`🪄 命中 ${remoteTarget.name}（-1，剩 ${nextHp}/10 血）`, 'text-sky-300');
+        }
+        updateHud();
+        return;
+      }
+
+      let target = null;
+      const locked = visibleAlive.find((en) => en.id === state.targetedId);
+      if (locked && isAnswerMatch(userVal, locked.question.ans)) {
+        target = locked;
+      } else {
+        target = visibleAlive.find((en) => isAnswerMatch(userVal, en.question.ans)) || null;
+      }
+
+      if (target) {
+        SoundFX.castSpell();
+        wandSwing = 1.0;
+        if (fpWand?.userData?.gemMat) {
+          fpWand.userData.gemMat.emissiveIntensity = 3.2;
+          setTimeout(() => {
+            if (fpWand?.userData?.gemMat) fpWand.userData.gemMat.emissiveIntensity = 1.15;
+          }, 160);
+        }
+
+        const tipWorldPos = new THREE.Vector3();
+        fpWand.userData.gem.getWorldPosition(tipWorldPos);
+        spawnMagicBeam(tipWorldPos, target.mesh.position, customization.wandCrystal.hex);
+        spawnStarExplosion(target.mesh.position, customization.wandCrystal.hex, 20);
+        triggerShake();
+
+        // 在目標螢幕位置顯示浮動 -1 傷害文字
+        const pVec = target.mesh.position.clone().add(new THREE.Vector3(0, 2.8, 0));
+        pVec.project(camera);
+        if (pVec.z < 1) {
+          const sx = pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2);
+          const sy = -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2);
+          spawnDamagePopup(sx, sy, '-1');
+        }
+
+        target.hp = Math.max(0, target.hp - 1);
+        state.correctCount += 1;
+        state.score += 100;
+        answerInput.value = '';
+
+        // BroadcastChannel 同機雙分頁播報
+        if (bc) {
+          bc.postMessage({ type: 'cast', room: state.roomCode, shooter: customization.name, target: target.name, hp: target.hp });
+        }
+
+        if (target.hp <= 0) {
+          target.alive = false;
+          target.flyingOut = true;
+          target.vel.set((Math.random() - 0.5) * 10, 12, -8);
+          target.el.style.display = 'none';
+          state.kills += 1;
+          state.score += 200;
+          SoundFX.ko();
+          addKillFeed(`✨ ${customization.name} 淘汰了 ${target.name}！`, 'text-yellow-300');
+          if (state.targetedId === target.id) setTarget(null);
+          if (state.kills >= enemies.length) {
+            endGame(true);
+          }
+        } else {
+          SoundFX.hit();
+          const used = new Set(enemies.filter((x) => x.alive).map((x) => x.question.q));
+          target.question = pickQuestion(used);
+          renderEnemyLabel(target);
+          if (state.targetedId === target.id) {
+            targetNameEl.textContent = `${target.name} (${target.hp}/${target.maxHp})`;
+            targetQEl.textContent = target.question.q;
+          }
+          addKillFeed(`🪄 命中 ${target.name}（-1，剩 ${target.hp}/10 血）`, 'text-sky-300');
+        }
+        updateHud();
+      } else {
+        SoundFX.wrong();
+        const ref = locked || visibleAlive[0] || bossNpc;
+        if (ref) {
+          state.wrongLog.push({
+            q: ref.question.q,
+            yours: raw,
+            correct: ref.question.disp,
+          });
+        }
+        showToast('❌ 答錯囉！再檢查一下小數或分數', 'text-rose-300');
+      }
+    }
+
+    answerForm.addEventListener('submit', handleAnswerSubmit);
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      answerInput.value = '';
+      answerInput.focus();
+    });
+
+    // =========================================================================
+    // 11. Iframe 安全雙軌滑鼠轉向 + 鍵盤操作
+    // =========================================================================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        answerInput.value = '';
+        setTarget(null);
+        return;
+      }
+      if (e.key === 'Enter' && document.activeElement !== answerInput && state.running) {
+        e.preventDefault();
+        if (document.pointerLockElement) document.exitPointerLock();
+        answerInput.focus();
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === ' ' && player.onGround && state.running) {
+        player.velY = 8.4;
+        player.onGround = false;
+      }
+      keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    let camYaw = 0;
+    let camPitch = 0;
+    let isDragging = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    // 預覽大廳角色旋轉控制
+    let previewAutoRotate = true;
+    let isDraggingPreview = false;
+    let previewDragStartX = 0;
+    const previewAutoRotateBtn = document.getElementById('preview-auto-rotate-btn');
+
+    previewAutoRotateBtn.addEventListener('click', () => {
+      previewAutoRotate = !previewAutoRotate;
+      previewAutoRotateBtn.textContent = previewAutoRotate ? '🔄 自動旋轉：開' : '⏸️ 自動旋轉：關';
+    });
+
+    lookModeBtn.addEventListener('click', () => {
+      if (state.lookMode === 'drag') {
+        state.lookMode = 'lock';
+        lookModeBtn.textContent = '🎯 鎖定模式';
+        try {
+          if (renderer.domElement.requestPointerLock) {
+            const p = renderer.domElement.requestPointerLock();
+            if (p && p.catch) {
+              p.catch(() => {
+                state.lookMode = 'drag';
+                lookModeBtn.textContent = '🖱️ 拖曳模式';
+                showToast('此環境不支援滑鼠鎖定，已維持拖曳模式', 'text-sky-200');
+              });
+            }
+          }
+        } catch (_) {
+          state.lookMode = 'drag';
+          lookModeBtn.textContent = '🖱️ 拖曳模式';
+        }
+      } else {
+        state.lookMode = 'drag';
+        lookModeBtn.textContent = '🖱️ 拖曳模式';
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    });
+
+    document.addEventListener('pointerlockerror', () => {
+      state.lookMode = 'drag';
+      lookModeBtn.textContent = '🖱️ 拖曳模式';
+    });
+
+    canvasMount.addEventListener('pointerdown', (e) => {
+      if (!state.running) {
+        isDraggingPreview = true;
+        previewDragStartX = e.clientX;
+        return;
+      }
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      if (state.lookMode === 'lock' && !document.pointerLockElement && renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (_) {}
+      }
+    });
+
+    canvasMount.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.running) {
+        if (isDraggingPreview && previewCharacter) {
+          const dx = e.clientX - previewDragStartX;
+          previewDragStartX = e.clientX;
+          previewCharacter.rotation.y += dx * 0.012;
+        }
+        return;
+      }
+      if (document.activeElement === answerInput) return;
+      if (document.pointerLockElement === renderer.domElement) {
+        camYaw -= e.movementX * 0.0028;
+        camPitch = Math.max(-1.05, Math.min(1.05, camPitch - e.movementY * 0.0024));
+      } else if (isDragging) {
+        const dx = e.clientX - lastMouseX;
+        const dy = e.clientY - lastMouseY;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        camYaw -= dx * 0.0062;
+        camPitch = Math.max(-1.05, Math.min(1.05, camPitch - dy * 0.0052));
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      isDragging = false;
+      isDraggingPreview = false;
+    });
+
+    answerInput.addEventListener('focus', () => {
+      isDragging = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+    });
+
+    // =========================================================================
+    // 12. 初始化角色與魔法棒自訂義 UI 事件
+    // =========================================================================
+    function buildSwatches(containerId, list, onSelect) {
+      const el = document.getElementById(containerId);
+      list.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = c.label;
+        btn.className = `swatch-btn w-6 h-6 rounded-full border-2 border-slate-300 transition ${idx === 0 ? 'active' : ''}`;
+        btn.style.background = c.css;
+        btn.addEventListener('click', () => {
+          el.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          onSelect(c);
+        });
+        el.appendChild(btn);
+      });
+    }
+
+    buildSwatches('skin-swatches', SKIN_COLORS, (c) => {
+      customization.skinColor = c.hex;
+      refreshPreviewCharacterAppearance();
+    });
+
+    const faceOptionsEl = document.getElementById('face-options');
+    FACE_OPTIONS.forEach((f, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = f.label;
+      btn.className = `chip-btn text-xs font-black py-1.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
+      btn.addEventListener('click', () => {
+        customization.face = f.id;
+        refreshPreviewCharacterAppearance();
+        faceOptionsEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      faceOptionsEl.appendChild(btn);
+    });
+
+    buildSwatches('shirt-swatches', SHIRT_COLORS, (c) => {
+      customization.shirtColor = c.hex;
+      refreshPreviewCharacterAppearance();
+    });
+
+    const hatOptionsEl = document.getElementById('hat-options');
+    HAT_OPTIONS.forEach((h) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = h.label;
+      const isDefault = h.id === customization.hat;
+      btn.className = `chip-btn text-[11px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${isDefault ? 'active' : ''}`;
+      btn.addEventListener('click', () => {
+        customization.hat = h.id;
+        const slot = previewCharacter.userData.hatSlot;
+        while (slot.children.length > 0) slot.remove(slot.children[0]);
+        slot.add(createHatMesh(h.id));
+        hatOptionsEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      hatOptionsEl.appendChild(btn);
+    });
+
+    const wandStyleEl = document.getElementById('wand-style-options');
+    WAND_STYLES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = st.label;
+      btn.className = `chip-btn text-xs font-black py-1.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
+      btn.addEventListener('click', () => {
+        customization.wandStyle = st.id;
+        rebuildAllCustomWands();
+        wandStyleEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      wandStyleEl.appendChild(btn);
+    });
+
+    buildSwatches('wand-body-swatches', WAND_BODY_COLORS, (c) => {
+      customization.wandBodyColor = c.hex;
+      rebuildAllCustomWands();
+    });
+
+    const wandCrystalEl = document.getElementById('wand-swatches');
+    WAND_CRYSTAL_COLORS.forEach((w, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip-btn flex items-center justify-center gap-1 text-[11px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
+      btn.innerHTML = `<span class="w-3 h-3 rounded-full inline-block border border-white/80" style="background:${w.css}"></span><span>${w.label}</span>`;
+      btn.addEventListener('click', () => {
+        customization.wandCrystal = w;
+        rebuildAllCustomWands();
+        wandCrystalEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      wandCrystalEl.appendChild(btn);
+    });
+
+    document.getElementById('sound-btn').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? '🔊 音效開' : '🔇 音效關';
+    });
+
+    // =========================================================================
+    // 13. 開始 / 結算 / 重置
+    // =========================================================================
+    function startGame() {
+      const nameVal = document.getElementById('player-name-input').value.trim();
+      customization.name = nameVal || '小法師';
+      state.roomCode = document.getElementById('room-code-input').value.trim() || '5012';
+      state.useBroadcast = document.getElementById('bc-toggle').checked;
+
+      if (bc) { bc.close(); bc = null; }
+      if (state.useBroadcast && typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('math-arena-' + state.roomCode);
+        bc.onmessage = (ev) => {
+          if (ev.data?.type === 'cast' && state.running) {
+            addKillFeed(`📡 [房${ev.data.room}] ${ev.data.shooter} 命中 ${ev.data.target}（剩 ${ev.data.hp} HP）`, 'text-emerald-300');
+          }
+        };
+      }
+
+      state.running = true;
+      state.score = 0;
+      state.kills = 0;
+      state.correctCount = 0;
+      state.totalAttempts = 0;
+      state.wrongLog = [];
+      state.targetedId = null;
+
+      previewStand.visible = false;
+      targetBanner.classList.add('hidden');
+      crosshairEl.classList.remove('hidden');
+      topHintEl.classList.remove('hidden');
+      hudLeftEl.classList.remove('hidden');
+      hudRightEl.classList.remove('hidden');
+      hudBottom.classList.remove('hidden');
+      killFeed.innerHTML = '';
+      addKillFeed(`🏠 已進入房間 ${state.roomCode}（無 AI 模式）`, 'text-sky-300');
+
+      player.hp = UNIFIED_MAX_HP;
+      player.maxHp = UNIFIED_MAX_HP;
+      player.alive = true;
+      player.invuln = 0;
+      player.pos.set(0, 0, 14.5);
+      player.velY = 0;
+      player.onGround = true;
+      camYaw = 0;
+      camPitch = 0;
+
+      rebuildAllCustomWands();
+      spawnAllEnemies();
+
+      const fbUrlVal = document.getElementById('firebase-url-input').value.trim();
+      connectFirebaseRoom(state.roomCode, fbUrlVal);
+
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('end-overlay').classList.add('hidden');
+      answerInput.value = '';
+      updateHud();
+    }
+
+    function returnToTitle() {
+      state.running = false;
+      cleanupFirebaseRoom();
+      previewStand.visible = true;
+      crosshairEl.classList.add('hidden');
+      topHintEl.classList.add('hidden');
+      hudLeftEl.classList.add('hidden');
+      hudRightEl.classList.add('hidden');
+      hudBottom.classList.add('hidden');
+      targetBanner.classList.add('hidden');
+      if (document.pointerLockElement) document.exitPointerLock();
+      enemies.forEach((e) => { e.el.style.display = 'none'; });
+      if (bossNpc) bossNpc.el.style.display = 'none';
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('start-overlay').classList.remove('hidden');
+    }
+
+    function endGame(victory) {
+      state.running = false;
+      crosshairEl.classList.add('hidden');
+      topHintEl.classList.add('hidden');
+      hudBottom.classList.add('hidden');
+      targetBanner.classList.add('hidden');
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (victory) SoundFX.victory();
+
+      const acc = state.totalAttempts > 0 ? Math.round((state.correctCount / state.totalAttempts) * 100) : 100;
+      document.getElementById('end-badge').textContent = victory ? '🏆' : '💥';
+      document.getElementById('end-title').textContent = victory ? `${customization.name} 稱霸魔法競技場！` : 'HP 歸零，被淘汰了！';
+      document.getElementById('end-summary').textContent =
+        `總分 ${state.score} 分 · 淘汰 ${state.kills}/${enemies.length} 人 · 正確率 ${acc}% (${state.correctCount}/${state.totalAttempts})`;
+
+      const wrongList = document.getElementById('wrong-list');
+      wrongList.innerHTML = '';
+      if (state.wrongLog.length === 0) {
+        wrongList.innerHTML = '<div class="text-emerald-700 font-bold">太厲害了，沒有任何錯題紀錄！</div>';
+      } else {
+        state.wrongLog.slice(-10).forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'bg-white rounded-xl px-2.5 py-1.5 border border-slate-200 flex justify-between gap-2';
+          row.innerHTML = `<span><b>${item.q}</b></span><span class="text-rose-600">你答:${item.yours}</span><span class="text-emerald-700">正解:${item.correct}</span>`;
+          wrongList.appendChild(row);
+        });
+      }
+
+      document.getElementById('end-overlay').classList.remove('hidden');
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+    document.getElementById('customize-btn').addEventListener('click', returnToTitle);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 14. 雷達小地圖繪製與主動畫迴圈
+    // =========================================================================
+    function drawRadar() {
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = (w / 2 - 6) / ARENA_RADIUS;
+
+      radarCtx.clearRect(0, 0, w, h);
+
+      radarCtx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      obstacles.forEach((ob) => {
+        const x = cx + ob.minX * scale;
+        const y = cy + ob.minZ * scale;
+        radarCtx.fillRect(x, y, (ob.maxX - ob.minX) * scale, (ob.maxZ - ob.minZ) * scale);
+      });
+
+      enemies.forEach((e) => {
+        if (!e.alive) return;
+        const ex = cx + e.mesh.position.x * scale;
+        const ey = cy + e.mesh.position.z * scale;
+        radarCtx.beginPath();
+        radarCtx.arc(ex, ey, e.visibleToPlayer ? 4.3 : 3.2, 0, Math.PI * 2);
+        radarCtx.fillStyle = e.visibleToPlayer ? '#facc15' : '#94a3b8';
+        radarCtx.fill();
+      });
+
+      // 在雷達上標示其他連線同學
+      remotePlayers.forEach((rp) => {
+        if (!rp.alive) return;
+        const rx = cx + rp.mesh.position.x * scale;
+        const ry = cy + rp.mesh.position.z * scale;
+        radarCtx.beginPath();
+        radarCtx.arc(rx, ry, rp.visibleToPlayer ? 4.5 : 3.4, 0, Math.PI * 2);
+        radarCtx.fillStyle = rp.visibleToPlayer ? '#facc15' : '#94a3b8';
+        radarCtx.fill();
+      });
+
+      // 在雷達上標示無敵魔王「丞悅老師」的紫紅光點
+      if (bossNpc) {
+        const bx = cx + bossNpc.mesh.position.x * scale;
+        const by = cy + bossNpc.mesh.position.z * scale;
+        radarCtx.beginPath();
+        radarCtx.arc(bx, by, 5.2, 0, Math.PI * 2);
+        radarCtx.fillStyle = bossNpc.angryTimer > 0 ? '#fb7185' : '#c084fc';
+        radarCtx.fill();
+      }
+
+      const px = cx + player.pos.x * scale;
+      const py = cy + player.pos.z * scale;
+      radarCtx.save();
+      radarCtx.translate(px, py);
+      radarCtx.rotate(-camYaw);
+      radarCtx.beginPath();
+      radarCtx.moveTo(0, -6);
+      radarCtx.lineTo(4.5, 5);
+      radarCtx.lineTo(-4.5, 5);
+      radarCtx.closePath();
+      radarCtx.fillStyle = '#38bdf8';
+      radarCtx.fill();
+      radarCtx.restore();
+    }
+
+    const clock = new THREE.Clock();
+    const tempVec = new THREE.Vector3();
+    const eyePos = new THREE.Vector3();
+    const enemyCenter = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      if (state.running && player.alive) {
+        if (keys['q'] || keys['arrowleft']) camYaw += 2.2 * dt;
+        if (keys['e'] || keys['arrowright']) camYaw -= 2.2 * dt;
+
+        let forward = 0;
+        let strafe = 0;
+        if (keys['w'] || keys['arrowup']) forward += 1;
+        if (keys['s'] || keys['arrowdown']) forward -= 1;
+        if (keys['a']) strafe -= 1;
+        if (keys['d']) strafe += 1;
+
+        if (forward !== 0 || strafe !== 0) {
+          const len = Math.hypot(forward, strafe);
+          forward /= len;
+          strafe /= len;
+          const speed = 7.6;
+          const sin = Math.sin(camYaw);
+          const cos = Math.cos(camYaw);
+          const dx = (-sin * forward + cos * strafe) * speed * dt;
+          const dz = (-cos * forward - sin * strafe) * speed * dt;
+
+          if (!collidesWithObstacle(player.pos.x + dx, player.pos.z, PLAYER_RADIUS)) {
+            player.pos.x += dx;
+          }
+          if (!collidesWithObstacle(player.pos.x, player.pos.z + dz, PLAYER_RADIUS)) {
+            player.pos.z += dz;
+          }
+        }
+
+        player.velY -= 22 * dt;
+        player.pos.y += player.velY * dt;
+        const groundY = getGroundHeight(player.pos.x, player.pos.z, player.pos.y);
+        if (player.pos.y <= groundY) {
+          player.pos.y = groundY;
+          player.velY = 0;
+          player.onGround = true;
+        } else if (player.pos.y > groundY + 0.05) {
+          player.onGround = false;
+        }
+        if (player.invuln > 0) player.invuln -= dt;
+
+        eyePos.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
+        camera.position.copy(eyePos);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = camYaw;
+        camera.rotation.x = camPitch;
+
+        fpWandPivot.visible = true;
+        if (fpWand?.userData?.gem) {
+          fpWand.userData.gem.rotation.y += dt * 2.6;
+          fpWand.userData.halo.rotation.z += dt * 3.0;
+        }
+        const bob = Math.sin(elapsed * 3.2) * 0.018;
+        if (wandSwing > 0) wandSwing = Math.max(0, wandSwing - dt * 4.2);
+        const swingCurve = Math.sin(wandSwing * Math.PI);
+        fpWandPivot.position.set(0.38 - swingCurve * 0.08, -0.34 + bob + swingCurve * 0.06, -0.58 - swingCurve * 0.18);
+        fpWandPivot.rotation.set(-swingCurve * 0.72, 0, swingCurve * 0.25);
+
+        sparkleTimer -= dt;
+        if (sparkleTimer <= 0) {
+          sparkleTimer = 0.22;
+          emitWandSparkle();
+        }
+
+        // 定時同步自己的位置、視角與血量至 Firebase
+        if (fbMyRef) {
+          fbSyncTimer -= dt;
+          if (fbSyncTimer <= 0) {
+            fbSyncTimer = 0.1;
+            fbMyRef.update({
+              x: Number(player.pos.x.toFixed(2)),
+              y: Number(player.pos.y.toFixed(2)),
+              z: Number(player.pos.z.toFixed(2)),
+              yaw: Number(camYaw.toFixed(2)),
+              hp: player.hp,
+              updatedAt: firebase.database.ServerValue.TIMESTAMP,
+            }).catch(() => {});
+          }
+        }
+      } else {
+        fpWandPivot.visible = false;
+        if (previewAutoRotate && !isDraggingPreview) {
+          previewCharacter.rotation.y += dt * 0.85;
+        }
+        if (previewCharacter.userData.wand?.userData?.gem) {
+          previewCharacter.userData.wand.userData.gem.rotation.y += dt * 2.5;
+        }
+        camera.position.set(2.3, 3.0, 17.6);
+        camera.lookAt(1.3, 1.85, 11.5);
+        eyePos.copy(camera.position);
+      }
+
+      const widthHalf = window.innerWidth / 2;
+      const heightHalf = window.innerHeight / 2;
+      let crosshairLockTarget = null;
+
+      // 更新無敵 NPC 魔王「丞悅老師」
+      if (bossNpc && state.running) {
+        const dx = player.pos.x - bossNpc.mesh.position.x;
+        const dz = player.pos.z - bossNpc.mesh.position.z;
+        bossNpc.mesh.rotation.y = Math.atan2(dx, dz);
+
+        if (bossNpc.bossAura) {
+          bossNpc.bossAura.rotation.z += dt * 1.8;
+        }
+
+        if (bossNpc.bounceY > 0) {
+          bossNpc.bounceY = Math.max(0, bossNpc.bounceY - dt * 3.2);
+          bossNpc.mesh.position.y = bossNpc.baseY + Math.sin(bossNpc.bounceY * Math.PI) * 0.65;
+        } else {
+          bossNpc.mesh.position.y = bossNpc.baseY + Math.sin(elapsed * 2.2) * 0.08;
+        }
+
+        if (bossNpc.angryTimer > 0) {
+          bossNpc.angryTimer -= dt;
+          if (bossNpc.angryTimer <= 0) {
+            setBossFace('fierce');
+            renderBossLabel();
+          }
+        }
+        if (bossNpc.speechTimer > 0) {
+          bossNpc.speechTimer -= dt;
+          if (bossNpc.speechTimer <= 0) {
+            renderBossLabel();
+          }
+        }
+
+        enemyCenter.copy(bossNpc.mesh.position).add(new THREE.Vector3(0, 2.4, 0));
+        bossNpc.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
+
+        if (!bossNpc.visibleToPlayer) {
+          bossNpc.el.style.display = 'none';
+          if (state.targetedId === 'boss_npc') setTarget(null);
+        } else {
+          tempVec.copy(bossNpc.mesh.position).add(new THREE.Vector3(0, 4.35, 0));
+          tempVec.project(camera);
+          if (tempVec.z < 1) {
+            const sx = tempVec.x * widthHalf + widthHalf;
+            const sy = -tempVec.y * heightHalf + heightHalf;
+            bossNpc.el.style.left = `${sx}px`;
+            bossNpc.el.style.top = `${sy}px`;
+            bossNpc.el.style.display = 'block';
+            if (Math.hypot(sx - widthHalf, sy - heightHalf) < 95) {
+              crosshairLockTarget = bossNpc;
+            }
+          } else {
+            bossNpc.el.style.display = 'none';
+          }
+        }
+      } else if (bossNpc) {
+        bossNpc.el.style.display = 'none';
+      }
+
+      enemies.forEach((e) => {
+        if (e.flyingOut) {
+          e.vel.y -= 28 * dt;
+          e.mesh.position.addScaledVector(e.vel, dt);
+          e.mesh.rotation.x += 5 * dt;
+          e.mesh.rotation.z += 4 * dt;
+          if (e.mesh.position.y < -18) {
+            e.flyingOut = false;
+            e.mesh.visible = false;
+          }
+          return;
+        }
+        if (!e.alive || !state.running) return;
+
+        e.turnTimer -= dt;
+        if (e.turnTimer <= 0) {
+          e.turnTimer = 1.6 + Math.random() * 2.5;
+          e.dirAngle = Math.random() * Math.PI * 2;
+        }
+        const nx = e.mesh.position.x + Math.sin(e.dirAngle) * e.speed * dt;
+        const nz = e.mesh.position.z + Math.cos(e.dirAngle) * e.speed * dt;
+        if (collidesWithObstacle(nx, nz, 0.85)) {
+          e.dirAngle += Math.PI * 0.6 + (Math.random() - 0.5) * 0.8;
+        } else {
+          e.mesh.position.x = nx;
+          e.mesh.position.z = nz;
+        }
+        e.mesh.rotation.y = e.dirAngle;
+
+        e.walkPhase += dt * 8.5;
+        const { leftArm, rightArm, leftLeg, rightLeg } = e.mesh.userData;
+        leftArm.rotation.x = Math.sin(e.walkPhase) * 0.45;
+        rightArm.rotation.x = -Math.sin(e.walkPhase) * 0.45;
+        leftLeg.rotation.x = -Math.sin(e.walkPhase) * 0.45;
+        rightLeg.rotation.x = Math.sin(e.walkPhase) * 0.45;
+
+        e.thinkTimer -= dt;
+        if (e.thinkTimer <= 0 && e.visibleToPlayer) {
+          e.thinkTimer = 9 + Math.random() * 5;
+          damagePlayer(e);
+        }
+
+        enemyCenter.copy(e.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
+        e.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
+
+        if (!e.visibleToPlayer) {
+          e.el.style.display = 'none';
+          if (state.targetedId === e.id) setTarget(null);
+          return;
+        }
+
+        tempVec.copy(e.mesh.position).add(new THREE.Vector3(0, 3.85, 0));
+        tempVec.project(camera);
+        if (tempVec.z < 1) {
+          const sx = tempVec.x * widthHalf + widthHalf;
+          const sy = -tempVec.y * heightHalf + heightHalf;
+          e.el.style.left = `${sx}px`;
+          e.el.style.top = `${sy}px`;
+          e.el.style.display = 'block';
+
+          if (Math.hypot(sx - widthHalf, sy - heightHalf) < 75) {
+            crosshairLockTarget = e;
+          }
+        } else {
+          e.el.style.display = 'none';
+        }
+      });
+
+      crosshairEl.classList.toggle('locked', Boolean(crosshairLockTarget));
+
+      // 平滑更新其他連線同學的位置與頭頂題目標籤
+      remotePlayers.forEach((rp) => {
+        if (!rp.alive || !state.running) {
+          rp.el.style.display = 'none';
+          return;
+        }
+        rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12));
+        rp.mesh.rotation.y = rp.targetYaw;
+        enemyCenter.copy(rp.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
+        rp.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
+        if (!rp.visibleToPlayer) {
+          rp.el.style.display = 'none';
+          if (state.targetedId === rp.id) setTarget(null);
+          return;
+        }
+        tempVec.copy(rp.mesh.position).add(new THREE.Vector3(0, 3.85, 0));
+        tempVec.project(camera);
+        if (tempVec.z < 1) {
+          const sx = tempVec.x * widthHalf + widthHalf;
+          const sy = -tempVec.y * heightHalf + heightHalf;
+          rp.el.style.left = `${sx}px`;
+          rp.el.style.top = `${sy}px`;
+          rp.el.style.display = 'block';
+          if (Math.hypot(sx - widthHalf, sy - heightHalf) < 75) {
+            crosshairLockTarget = rp;
+          }
+        } else {
+          rp.el.style.display = 'none';
+        }
+      });
+
+      for (let i = beams.length - 1; i >= 0; i--) {
+        const b = beams[i];
+        b.life -= dt;
+        if (b.life <= 0) {
+          scene.remove(b.mesh);
+          scene.remove(b.orb);
+          beams.splice(i, 1);
+        } else {
+          const ratio = b.life / b.maxLife;
+          b.mesh.material.opacity = ratio;
+          b.orb.position.lerpVectors(b.from, b.to, 1 - ratio);
+          b.orb.rotation.y += dt * 14;
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        } else {
+          p.vel.y -= 20 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += dt * 8;
+          p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.4));
+        }
+      }
+
+      for (let i = ambientSparkles.length - 1; i >= 0; i--) {
+        const s = ambientSparkles[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          scene.remove(s.mesh);
+          ambientSparkles.splice(i, 1);
+        } else {
+          s.mesh.position.addScaledVector(s.vel, dt);
+          s.mesh.material.opacity = s.life * 2;
+        }
+      }
+
+      if (state.running) drawRadar();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      spawnAllEnemies();
+      animate();
+    };
+  </script>
+</body>
+</html>
