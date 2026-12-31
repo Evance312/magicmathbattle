@@ -4,628 +4,274 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>3D 數學大亂鬥（五年級版）— 魔法競技場</title>
-  <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 載入 Three.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <!-- 載入 Firebase Realtime Database SDK（compat 版，支援單檔 HTML） -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <!-- 載入繁體中文字體 -->
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: 'Noto Sans TC', system-ui, sans-serif;
-      background: #0f172a;
-      touch-action: none;
-      overscroll-behavior: none;
-      -webkit-text-size-adjust: 100%;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Noto Sans TC', system-ui, sans-serif; background: #0f172a;
+      touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
     }
-    #game-container {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      transform-origin: center center;
-      touch-action: none;
-    }
-    #canvas-mount {
-      cursor: grab;
-      touch-action: none;
-    }
-    #canvas-mount:active {
-      cursor: grabbing;
-    }
-    #canvas-mount canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-    #mobile-controls, #answer-keypad, .keypad-btn, button {
-      touch-action: none;
-    }
+    #game-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; touch-action: none; }
+    #canvas-mount { cursor: grab; touch-action: none; }
+    #canvas-mount:active { cursor: grabbing; }
+    #canvas-mount canvas { display: block; width: 100%; height: 100%; }
+    #mobile-controls, #answer-keypad, .keypad-btn, button { touch-action: none; }
     input[type="text"], input[type="url"] {
-      user-select: text;
-      -webkit-user-select: text;
-      font-size: 16px !important;
-      touch-action: manipulation;
+      user-select: text; -webkit-user-select: text; font-size: 16px !important; touch-action: manipulation;
     }
-
-    /* 平板觸控數字鍵盤 */
-    #answer-keypad {
-      width: min(100%, 248px);
-      margin-left: auto;
-      margin-right: auto;
-      gap: 3px !important;
-      padding: 0 !important;
-      background: transparent !important;
-      border: 0 !important;
-      box-shadow: none !important;
-      border-radius: 0 !important;
-      backdrop-filter: none !important;
-    }
-    #answer-form {
-      width: min(100%, 248px);
-      margin: 0 auto;
-    }
-    #answer-input {
-      display: block;
-      width: 100%;
-      height: 30px;
-      box-sizing: border-box;
-      border: 1px solid #cbd5e1;
-      line-height: 1;
-    }
+    #answer-keypad { width: min(100%, 248px); margin: 4px auto 0; gap: 3px !important; }
+    #answer-form { width: min(100%, 248px); margin: 0 auto; }
+    #answer-input { display: block; width: 100%; height: 30px; border: 1px solid #cbd5e1; line-height: 1; }
     .keypad-btn {
-      min-height: 28px;
-      padding: 1px 2px;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,.24);
-      background: linear-gradient(to bottom, #f8fafc, #cbd5e1);
-      color: #0f172a;
-      font-size: 14px;
-      line-height: 1.1;
-      font-weight: 900;
-      box-shadow: 0 1px 0 rgba(15,23,42,.65);
-      -webkit-tap-highlight-color: transparent;
+      min-height: 28px; padding: 1px 2px; border-radius: 6px; border: 1px solid rgba(255,255,255,.24);
+      background: linear-gradient(to bottom, #f8fafc, #cbd5e1); color: #0f172a; font-size: 14px; font-weight: 900;
+      box-shadow: 0 1px 0 rgba(15,23,42,.65); -webkit-tap-highlight-color: transparent;
     }
     .keypad-btn:active { transform: translateY(1px); box-shadow: none; }
     .keypad-action { background: linear-gradient(to bottom, #bae6fd, #38bdf8); }
     .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 12px; }
     .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 12px; }
-    @media (max-height: 700px) {
-      .keypad-btn { min-height: 24px; font-size: 13px; }
-      #answer-keypad, #answer-form { width: min(100%, 224px); }
-    }
-
-    /* 3D 遊戲按鈕風格 */
     .btn-3d {
       box-shadow: 0 4px 0 rgba(15, 23, 42, 0.45), 0 8px 16px rgba(15, 23, 42, 0.25);
-      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .btn-3d:active {
-      transform: translateY(2px);
-      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.45);
-    }
-
-    /* 第一人稱中央魔法準心 */
+    .btn-3d:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(15, 23, 42, 0.45); }
     #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 28px;
-      height: 28px;
-      pointer-events: none;
-      z-index: 25;
-      transition: transform 0.12s ease;
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 28px; height: 28px; pointer-events: none; z-index: 25;
     }
-    #crosshair::before,
-    #crosshair::after {
-      content: '';
-      position: absolute;
-      background: rgba(255, 255, 255, 0.94);
-      box-shadow: 0 0 6px rgba(124, 58, 237, 0.9);
-      border-radius: 999px;
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: rgba(255,255,255,0.94);
+      box-shadow: 0 0 6px rgba(124,58,237,0.9); border-radius: 999px;
     }
-    #crosshair::before {
-      top: 50%;
-      left: 0;
-      right: 0;
-      height: 2.5px;
-      transform: translateY(-50%);
-    }
-    #crosshair::after {
-      left: 50%;
-      top: 0;
-      bottom: 0;
-      width: 2.5px;
-      transform: translateX(-50%);
-    }
-    #crosshair.locked::before,
-    #crosshair.locked::after {
-      background: #facc15;
-      box-shadow: 0 0 12px rgba(250, 204, 21, 0.95);
-    }
-    #crosshair.locked {
-      transform: translate(-50%, -50%) scale(1.3) rotate(45deg);
-    }
-
-    /* 浮動頭頂題目標籤與血條 */
-    .nameplate {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      pointer-events: auto;
-      cursor: pointer;
-      z-index: 15;
-      will-change: left, top;
-      transition: filter 0.12s ease;
-    }
-    .nameplate:hover {
-      filter: brightness(1.08);
-    }
-    .nameplate.targeted .q-badge {
-      border-color: #facc15 !important;
-      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(0, 0, 0, 0.35);
-    }
-
-    /* 浮動 -1 傷害文字 */
+    #crosshair::before { top: 50%; left: 0; right: 0; height: 2.5px; transform: translateY(-50%); }
+    #crosshair::after { left: 50%; top: 0; bottom: 0; width: 2.5px; transform: translateX(-50%); }
+    .nameplate { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; z-index: 15; }
+    .nameplate.targeted .q-badge { border-color: #facc15 !important; box-shadow: 0 0 0 3px rgba(250,204,21,0.55); }
     @keyframes floatDamage {
       0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
-      35% { transform: translate(-50%, -120%) scale(1.35); opacity: 1; }
       100% { transform: translate(-50%, -210%) scale(1.0); opacity: 0; }
     }
     .dmg-popup {
-      position: absolute;
-      font-weight: 900;
-      font-size: 24px;
-      color: #fde047;
-      text-shadow: 0 2px 0 #b91c1c, 0 0 10px rgba(239, 68, 68, 0.9);
-      pointer-events: none;
-      z-index: 26;
-      animation: floatDamage 0.85s ease-out forwards;
+      position: absolute; font-weight: 900; font-size: 24px; color: #fde047;
+      text-shadow: 0 2px 0 #b91c1c; pointer-events: none; z-index: 26; animation: floatDamage 0.85s ease-out forwards;
     }
-
-    /* 雷達小地圖 */
-    #radar-canvas {
-      border-radius: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.5);
-      background: rgba(15, 23, 42, 0.82);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-    }
-
-    /* 畫面受擊紅閃與震動 */
+    #radar-canvas { border-radius: 16px; border: 2px solid rgba(255,255,255,0.5); background: rgba(15,23,42,0.82); }
     #damage-flash {
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(circle, transparent 45%, rgba(239, 68, 68, 0.58) 100%);
-      opacity: 0;
-      pointer-events: none;
-      z-index: 28;
-      transition: opacity 0.15s ease;
+      position: fixed; inset: 0; background: radial-gradient(circle, transparent 45%, rgba(239,68,68,0.58) 100%);
+      opacity: 0; pointer-events: none; z-index: 28; transition: opacity 0.15s ease;
     }
     @keyframes screenShake {
-      0%, 100% { transform: translate(0, 0); }
-      20% { transform: translate(-5px, 3px); }
-      40% { transform: translate(5px, -3px); }
-      60% { transform: translate(-3px, -2px); }
-      80% { transform: translate(3px, 2px); }
+      0%, 100% { transform: translate(0,0); } 25% { transform: translate(-5px,3px); } 75% { transform: translate(4px,-2px); }
     }
-    .shaking {
-      animation: screenShake 0.22s ease;
-    }
-
-    /* 自訂義選中效果 */
-    .swatch-btn.active {
-      transform: scale(1.16);
-      box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #0f172a;
-    }
-    .chip-btn.active {
-      background: #4f46e5;
-      color: #ffffff;
-      border-color: #c7d2fe;
-      box-shadow: 0 3px 0 #312e81;
-    }
-
-    /* 手機/平板虛擬搖桿與跳躍按鈕 */
-    #mobile-controls {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 29;
-    }
+    .shaking { animation: screenShake 0.22s ease; }
+    .swatch-btn.active { transform: scale(1.16); box-shadow: 0 0 0 3px #fff, 0 0 0 5px #0f172a; }
+    .chip-btn.active { background: #4f46e5; color: #fff; border-color: #c7d2fe; box-shadow: 0 3px 0 #312e81; }
+    #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 29; }
     #joy-base {
-      position: absolute;
-      left: 18px;
-      bottom: 108px;
-      width: 112px;
-      height: 112px;
-      border-radius: 9999px;
-      background: rgba(15, 23, 42, 0.42);
-      border: 2px solid rgba(255, 255, 255, 0.45);
-      backdrop-filter: blur(4px);
-      pointer-events: auto;
-      touch-action: none;
+      position: fixed; left: 0; top: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px;
+      border-radius: 9999px; background: rgba(15,23,42,0.45); border: 2px solid rgba(255,255,255,0.65);
+      backdrop-filter: blur(4px); pointer-events: none; display: none;
     }
     #joy-knob {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 46px;
-      height: 46px;
-      margin-left: -23px;
-      margin-top: -23px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 2px solid #6366f1;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      pointer-events: none;
-      transition: transform 0.04s linear;
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+      border-radius: 9999px; background: rgba(255,255,255,0.9); border: 2px solid #6366f1; pointer-events: none;
     }
     #mobile-jump-btn {
-      position: absolute;
-      right: 20px;
-      bottom: 120px;
-      width: 68px;
-      height: 68px;
-      border-radius: 9999px;
-      pointer-events: auto;
-      touch-action: none;
+      position: fixed; right: 20px; bottom: 120px; width: 72px; height: 72px; border-radius: 9999px;
+      pointer-events: auto; z-index: 31;
     }
   </style>
 </head>
 <body>
   <div id="game-container">
-    <!-- Three.js 畫布掛載處 -->
     <div id="canvas-mount" class="absolute inset-0"></div>
-
-    <!-- 2D 浮動頭頂題目與傷害數字層 -->
     <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
-
-    <!-- 第一人稱魔法準心 -->
     <div id="crosshair" class="hidden"></div>
-
-    <!-- 受擊紅閃特效 -->
     <div id="damage-flash"></div>
 
-    <!-- 頂部倒數計時與操作提示條（對戰中顯示） -->
+    <!-- 頂部倒數與觀戰橫幅 -->
     <div id="top-hint" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex flex-col items-center gap-1.5">
-      <div id="match-timer-badge" class="bg-slate-900/90 backdrop-blur-md text-amber-300 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-amber-400/80 shadow-xl tabular-nums">
+      <div id="match-timer-badge" class="bg-slate-900/90 text-amber-300 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-amber-400/80 shadow-xl tabular-nums">
         ⏱️ 05:00
       </div>
-      <div class="hidden sm:block bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full border border-white/25 shadow-lg whitespace-nowrap">
-        拖曳轉向 · WASD / 搖桿移動 · Space 跳躍 · 答題施法（每場 5 分鐘）
+      <div id="spectator-banner" class="hidden pointer-events-auto flex items-center gap-2 bg-indigo-950/95 text-white text-xs font-black px-3.5 py-1.5 rounded-full border-2 border-amber-300 shadow-xl">
+        <span>👀 隨機觀戰中：</span>
+        <span id="spectator-name" class="text-amber-300">丞悅老師</span>
+        <button id="switch-spectate-btn" type="button" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-2.5 py-0.5 rounded-full text-[11px] font-black">
+          換一位
+        </button>
       </div>
     </div>
 
-    <!-- 左上角：雷達小地圖與即時排行榜（對戰中顯示） -->
+    <!-- 左上角：雷達與排行榜 -->
     <div id="hud-left" class="hidden fixed top-3 left-3 z-30 flex flex-col gap-2">
-      <div class="relative w-[124px] h-[124px]">
-        <canvas id="radar-canvas" width="124" height="124"></canvas>
-        <div class="absolute bottom-1 right-2 text-[9px] font-black text-sky-200/90 pointer-events-none">雷達</div>
-      </div>
-      <div class="bg-slate-900/80 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1.5 rounded-xl border border-white/20 w-[160px] shadow-lg">
-        <div class="text-amber-300 font-black mb-1 flex items-center justify-between">
-          <span>🏆 即時排行</span>
-          <span class="text-slate-300 font-bold">分/殺</span>
-        </div>
-        <div id="live-leaderboard" class="space-y-0.5 leading-snug"></div>
+      <canvas id="radar-canvas" width="124" height="124"></canvas>
+      <div class="bg-slate-900/80 text-white text-[10px] font-bold px-2.5 py-1.5 rounded-xl border border-white/20 w-[160px]">
+        <div class="text-amber-300 font-black mb-1 flex justify-between"><span>🏆 即時排行</span><span>分/殺</span></div>
+        <div id="live-leaderboard" class="space-y-0.5"></div>
       </div>
     </div>
 
-    <!-- 右上角：統一 10 HP 血條、擊殺、分數、視角模式與音效（對戰中顯示） -->
+    <!-- 右上角：血條、擊殺、分數、音效 -->
     <div id="hud-right" class="hidden fixed top-3 right-3 z-30 flex flex-col items-end gap-2">
       <div class="flex items-center gap-2 flex-wrap justify-end">
-        <div class="bg-slate-900/85 backdrop-blur-sm text-white px-3 py-1.5 rounded-2xl border border-white/25 flex items-center gap-3 text-xs sm:text-sm font-black shadow-lg">
+        <div class="bg-slate-900/85 text-white px-3 py-1.5 rounded-2xl border border-white/25 flex items-center gap-3 text-xs sm:text-sm font-black">
           <div class="flex items-center gap-1.5">
             <span>HP</span>
             <div class="w-20 sm:w-28 h-3 bg-slate-700 rounded-full overflow-hidden border border-white/30">
-              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200" style="width: 100%;"></div>
+              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200" style="width:100%;"></div>
             </div>
             <span id="hud-hp-text" class="text-emerald-300 tabular-nums">10/10</span>
           </div>
           <span>✨ <span id="hud-kills" class="text-amber-300">0</span></span>
           <span>⭐ <span id="hud-score" class="text-sky-300">0</span></span>
         </div>
-        <button id="look-mode-btn" type="button"
-          class="btn-3d bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-indigo-200/60">
-          🖱️ 拖曳模式
-        </button>
-        <button id="sound-btn" type="button"
-          class="btn-3d bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25">
-          🔊 音效開
-        </button>
+        <button id="look-mode-btn" type="button" class="btn-3d bg-indigo-600/90 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-indigo-200/60">🖱️ 拖曳模式</button>
+        <button id="sound-btn" type="button" class="btn-3d bg-slate-800/90 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25">🔊 音效開</button>
       </div>
-      <!-- 擊殺與戰況播報欄 -->
       <div id="kill-feed" class="flex flex-col items-end gap-1 max-w-[270px] pointer-events-none"></div>
     </div>
 
-    <!-- 中央上方短暫提示訊息 -->
-    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
       <div id="toast-text" class="bg-slate-900/90 text-white text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl"></div>
     </div>
 
-    <!-- 手機／平板觸控虛擬搖桿與跳躍按鈕（對戰中顯示） -->
+    <!-- 浮動搖桿＋跳躍鍵 -->
     <div id="mobile-controls" class="hidden">
-      <div id="joy-base">
-        <div id="joy-knob"></div>
-      </div>
-      <button id="mobile-jump-btn" type="button"
-        class="btn-3d bg-sky-500/85 active:bg-sky-400 text-white font-black text-sm border-2 border-white/70 backdrop-blur-sm flex flex-col items-center justify-center leading-tight">
-        <span>⬆️</span>
-        <span class="text-[10px]">跳躍</span>
+      <div id="joy-base"><div id="joy-knob"></div></div>
+      <button id="mobile-jump-btn" type="button" class="btn-3d bg-sky-500/85 text-white font-black text-sm border-2 border-white/70 flex flex-col items-center justify-center leading-tight">
+        <span>⬆️</span><span class="text-[10px]">跳躍</span>
       </button>
     </div>
 
-    <!-- 底部作答施法區（對戰中顯示） -->
+    <!-- 底部作答區 -->
     <div id="hud-bottom" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-[640px] hidden">
-      <div id="target-banner" class="hidden mb-1.5 mx-auto w-fit max-w-full bg-slate-900/85 backdrop-blur-sm border-2 border-yellow-400 text-white rounded-2xl px-3.5 py-1.5 shadow-xl flex items-center gap-2 text-xs sm:text-sm font-black">
-        <span class="text-yellow-300">鎖定</span>
-        <span id="target-name" class="text-sky-200"></span>
-        <span class="text-white/50">|</span>
-        <span id="target-q" class="text-yellow-200"></span>
+      <div id="target-banner" class="hidden mb-1.5 mx-auto w-fit bg-slate-900/85 border-2 border-yellow-400 text-white rounded-2xl px-3.5 py-1.5 text-xs sm:text-sm font-black flex items-center gap-2">
+        <span class="text-yellow-300">鎖定</span><span id="target-name"></span><span>|</span><span id="target-q" class="text-yellow-200"></span>
       </div>
-
-      <form id="answer-form" class="flex items-center justify-center w-full p-0 m-0 bg-transparent border-0 shadow-none">
-        <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
-          placeholder="輸入答案"
-          class="w-full min-w-0 bg-white text-slate-900 font-black text-center rounded-md px-2 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
-      </form>
-      <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1">
-        <button type="button" data-key="7" class="keypad-btn">7</button>
-        <button type="button" data-key="8" class="keypad-btn">8</button>
-        <button type="button" data-key="9" class="keypad-btn">9</button>
-        <button type="button" data-key="backspace" class="keypad-btn keypad-action">⌫</button>
-        <button type="button" data-key="4" class="keypad-btn">4</button>
-        <button type="button" data-key="5" class="keypad-btn">5</button>
-        <button type="button" data-key="6" class="keypad-btn">6</button>
-        <button type="button" data-key="/" class="keypad-btn keypad-action">／</button>
-        <button type="button" data-key="1" class="keypad-btn">1</button>
-        <button type="button" data-key="2" class="keypad-btn">2</button>
-        <button type="button" data-key="3" class="keypad-btn">3</button>
-        <button type="button" data-key="-" class="keypad-btn keypad-action">−</button>
-        <button type="button" data-key="0" class="keypad-btn">0</button>
-        <button type="button" data-key="." class="keypad-btn">.</button>
-        <button type="button" data-key="clear" class="keypad-btn keypad-clear">清除</button>
-        <button type="button" data-key="enter" class="keypad-btn keypad-enter">施法！</button>
+      <form id="answer-form"><input id="answer-input" type="text" autocomplete="off" placeholder="輸入答案" class="w-full bg-white text-slate-900 font-black text-center rounded-md px-2 outline-none" /></form>
+      <div id="answer-keypad" class="grid grid-cols-4">
+        <button type="button" data-key="7" class="keypad-btn">7</button><button type="button" data-key="8" class="keypad-btn">8</button><button type="button" data-key="9" class="keypad-btn">9</button><button type="button" data-key="backspace" class="keypad-btn keypad-action">⌫</button>
+        <button type="button" data-key="4" class="keypad-btn">4</button><button type="button" data-key="5" class="keypad-btn">5</button><button type="button" data-key="6" class="keypad-btn">6</button><button type="button" data-key="/" class="keypad-btn keypad-action">／</button>
+        <button type="button" data-key="1" class="keypad-btn">1</button><button type="button" data-key="2" class="keypad-btn">2</button><button type="button" data-key="3" class="keypad-btn">3</button><button type="button" data-key="-" class="keypad-btn keypad-action">−</button>
+        <button type="button" data-key="0" class="keypad-btn">0</button><button type="button" data-key="." class="keypad-btn">.</button><button type="button" data-key="clear" class="keypad-btn keypad-clear">清除</button><button type="button" data-key="enter" class="keypad-btn keypad-enter">施法！</button>
       </div>
     </div>
 
-    <!-- 標題畫面與即時 3D 角色＋魔法棒完整自訂義面板 -->
+    <!-- 標題與自訂義畫面 -->
     <div id="start-overlay" class="fixed inset-0 z-50 flex flex-col md:flex-row items-center justify-between p-4 sm:p-6 pointer-events-none">
-      <div class="flex flex-col items-start gap-2 pointer-events-auto mb-3 md:mb-0 md:self-start">
-        <div class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-xs px-3.5 py-1 rounded-full shadow-lg border border-white/30">
-          <span>🪄 第一人稱魔法競技場</span>
-          <span class="bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full text-[10px]">每場 5 分鐘</span>
+      <div class="flex flex-col items-start gap-2 pointer-events-auto md:self-start">
+        <div class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-xs px-3.5 py-1 rounded-full">
+          <span>🪄 第一人稱魔法競技場</span><span class="bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full text-[10px]">每場 5 分鐘</span>
         </div>
-        <h1 class="text-3xl sm:text-4xl font-black text-white drop-shadow-[0_4px_12px_rgba(15,23,42,0.85)] leading-tight">
-          3D 數學大亂鬥
-        </h1>
-        <p class="text-white/95 text-xs sm:text-sm font-bold bg-slate-900/55 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/20 max-w-xs">
-          在方塊城鎮中閃躲掩體、找出對手頭頂五年級數學題，每答對 1 題施法扣 1 血！
-        </p>
-        <div class="flex items-center gap-2 mt-1">
-          <button id="preview-auto-rotate-btn" type="button"
-            class="btn-3d bg-slate-900/80 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25 backdrop-blur-sm">
-            🔄 自動旋轉：開
-          </button>
-          <span class="text-[11px] font-bold text-white/90 bg-slate-900/55 px-2.5 py-1.5 rounded-xl border border-white/20">
-            左右拖曳畫面可旋轉角色
-          </span>
-        </div>
+        <h1 class="text-3xl sm:text-4xl font-black text-white drop-shadow">3D 數學大亂鬥</h1>
+        <button id="preview-auto-rotate-btn" type="button" class="btn-3d bg-slate-900/80 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/25">🔄 自動旋轉：開</button>
       </div>
 
-      <!-- 右側：完整角色＋魔法棒自訂義與房間設定卡片 -->
-      <div class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-indigo-400 w-full max-w-[400px] p-4 sm:p-5 max-h-[92vh] overflow-y-auto" style="touch-action: pan-y;">
-        <div class="flex items-center justify-between mb-2.5">
-          <h2 class="text-base sm:text-lg font-black text-slate-900">🎨 自訂角色與魔法棒</h2>
-          <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">左側即時旋轉預覽</span>
+      <div class="pointer-events-auto bg-white/95 rounded-3xl shadow-2xl border-4 border-indigo-400 w-full max-w-[400px] p-4 max-h-[92vh] overflow-y-auto" style="touch-action: pan-y;">
+        <h2 class="text-base font-black text-slate-900 mb-2">🎨 自訂角色與魔法棒</h2>
+        <div class="mb-2">
+          <label class="block text-xs font-black text-slate-700 mb-1">玩家暱稱</label>
+          <input id="player-name-input" type="text" maxlength="10" value="小法師" class="w-full bg-slate-100 text-slate-900 font-black rounded-xl px-3 py-1.5 border-2 border-slate-200" />
         </div>
-
-        <div class="mb-2.5">
-          <label for="player-name-input" class="block text-xs font-black text-slate-700 mb-1">玩家暱稱</label>
-          <input id="player-name-input" type="text" maxlength="10" value="小法師"
-            class="w-full bg-slate-100 text-slate-900 font-black rounded-xl px-3 py-1.5 border-2 border-slate-200 focus:border-indigo-500 outline-none" />
-        </div>
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">膚色</div>
-          <div id="skin-swatches" class="flex items-center gap-2 flex-wrap"></div>
-        </div>
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">臉部表情</div>
-          <div id="face-options" class="grid grid-cols-3 gap-1.5"></div>
-        </div>
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">服裝主色</div>
-          <div id="shirt-swatches" class="flex items-center gap-2 flex-wrap"></div>
-        </div>
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">帽子配件</div>
-          <div id="hat-options" class="grid grid-cols-3 sm:grid-cols-4 gap-1"></div>
-        </div>
-
-        <hr class="my-2.5 border-slate-200" />
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身樣式</div>
-          <div id="wand-style-options" class="grid grid-cols-2 gap-1.5"></div>
-        </div>
-
-        <div class="mb-2.5">
-          <div class="text-xs font-black text-slate-700 mb-1">魔法棒杖身顏色</div>
-          <div id="wand-body-swatches" class="flex items-center gap-2 flex-wrap"></div>
-        </div>
-
-        <div class="mb-3">
-          <div class="text-xs font-black text-slate-700 mb-1">魔法棒水晶屬性色</div>
-          <div id="wand-swatches" class="grid grid-cols-3 gap-1.5"></div>
-        </div>
-
-        <hr class="my-2.5 border-slate-200" />
-
-        <div class="mb-3 bg-slate-100/90 rounded-2xl p-2.5 border border-slate-200 space-y-2">
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">膚色</div><div id="skin-swatches" class="flex gap-2 flex-wrap"></div></div>
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">表情</div><div id="face-options" class="grid grid-cols-3 gap-1.5"></div></div>
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">服裝主色</div><div id="shirt-swatches" class="flex gap-2 flex-wrap"></div></div>
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">帽子</div><div id="hat-options" class="grid grid-cols-4 gap-1"></div></div>
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">魔杖樣式</div><div id="wand-style-options" class="grid grid-cols-2 gap-1.5"></div></div>
+        <div class="mb-2"><div class="text-xs font-black text-slate-700 mb-1">杖身顏色</div><div id="wand-body-swatches" class="flex gap-2 flex-wrap"></div></div>
+        <div class="mb-3"><div class="text-xs font-black text-slate-700 mb-1">水晶屬性色</div><div id="wand-swatches" class="grid grid-cols-3 gap-1.5"></div></div>
+        <div class="mb-3 bg-slate-100 rounded-2xl p-2.5 space-y-2">
           <div class="flex items-center gap-2">
-            <label for="room-code-input" class="text-[11px] font-black text-slate-700 whitespace-nowrap">房號代碼</label>
-            <input id="room-code-input" type="text" maxlength="6" value="5012"
-              class="w-24 bg-white text-slate-900 font-black text-center rounded-lg px-2 py-1 border border-slate-300 outline-none focus:border-indigo-500" />
-            <label class="flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer ml-auto">
-              <input id="bc-toggle" type="checkbox" class="rounded accent-indigo-600" />
-              雙分頁播報
-            </label>
+            <label class="text-[11px] font-black text-slate-700">房號</label>
+            <input id="room-code-input" type="text" maxlength="6" value="5012" class="w-24 bg-white text-slate-900 font-black text-center rounded-lg px-2 py-1 border border-slate-300" />
+            <label class="flex items-center gap-1 text-[11px] font-bold text-slate-700 ml-auto"><input id="bc-toggle" type="checkbox" />雙分頁播報</label>
           </div>
-          <details class="text-[11px]">
-            <summary class="font-bold text-indigo-600 cursor-pointer select-none">進階：選用 Firebase Realtime DB 網址</summary>
-            <input id="firebase-url-input" type="url" value="https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/" placeholder="https://your-project.firebaseio.com"
-              class="mt-1.5 w-full bg-white text-slate-800 font-medium rounded-lg px-2.5 py-1.5 border border-slate-300 outline-none focus:border-indigo-500" />
-            <p class="mt-1 text-[10px] text-slate-500">已預設填入老師的 Firebase 網址；輸入同一房號即可讓全班同學即時連線對戰。</p>
-          </details>
+          <input id="firebase-url-input" type="url" value="https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/" class="w-full bg-white text-slate-800 text-xs rounded-lg px-2.5 py-1.5 border border-slate-300" />
         </div>
-
-        <button id="start-btn" type="button"
-          class="btn-3d w-full bg-gradient-to-b from-violet-500 to-indigo-700 hover:from-violet-400 hover:to-indigo-600 text-white font-black text-lg py-3 rounded-2xl border-2 border-violet-200">
-          開始對戰（5 分鐘）🪄
-        </button>
+        <button id="start-btn" type="button" class="btn-3d w-full bg-gradient-to-b from-violet-500 to-indigo-700 text-white font-black text-lg py-3 rounded-2xl border-2 border-violet-200">開始對戰（5 分鐘）🪄</button>
       </div>
     </div>
 
-    <!-- 結算、排行榜與錯題回顧覆蓋層 -->
+    <!-- 結算畫面 -->
     <div id="end-overlay" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-      <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-6 text-center max-h-[92vh] flex flex-col" style="touch-action: pan-y;">
-        <div id="end-badge" class="text-4xl mb-1">🏆</div>
-        <h2 id="end-title" class="text-2xl font-black text-slate-900 mb-1">時間到！</h2>
+      <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-6 text-center max-h-[92vh] flex flex-col">
+        <div class="text-4xl mb-1">🏆</div>
+        <h2 id="end-title" class="text-2xl font-black text-slate-900 mb-1">5 分鐘時間到！</h2>
         <p id="end-summary" class="text-slate-600 text-sm font-bold mb-3"></p>
-
         <div class="bg-amber-50 rounded-2xl p-3 text-left overflow-y-auto max-h-44 mb-3 border-2 border-amber-200">
           <div class="text-xs font-black text-amber-800 mb-2">👑 本場排行榜</div>
           <div id="end-leaderboard" class="space-y-1.5 text-xs text-slate-800 font-bold"></div>
         </div>
-
         <div class="bg-slate-100 rounded-2xl p-3 text-left overflow-y-auto max-h-36 mb-4 border border-slate-200">
           <div class="text-xs font-black text-slate-700 mb-2">📝 錯題回顧</div>
-          <div id="wrong-list" class="space-y-1.5 text-xs text-slate-700 font-medium"></div>
+          <div id="wrong-list" class="space-y-1.5 text-xs text-slate-700"></div>
         </div>
-
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="customize-btn" type="button"
-            class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-900 font-black text-sm sm:text-base py-3 rounded-2xl border-2 border-slate-300">
-            🎨 更換造型
-          </button>
-          <button id="restart-btn" type="button"
-            class="btn-3d bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 text-white font-black text-sm sm:text-base py-3 rounded-2xl border-2 border-emerald-200">
-            再玩一場 🔄
-          </button>
+          <button id="customize-btn" type="button" class="btn-3d bg-slate-200 text-slate-900 font-black py-3 rounded-2xl">🎨 更換造型</button>
+          <button id="restart-btn" type="button" class="btn-3d bg-gradient-to-b from-emerald-400 to-green-600 text-white font-black py-3 rounded-2xl">再玩一場 🔄</button>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // 0. 平板防放大（iOS Safari 雙指手勢與連點縮放攔截）
-    // =========================================================================
-    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
-      document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
-    });
-    let lastTouchEndTime = 0;
+    // 防放大
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
+    let lastTouchEnd = 0;
     document.addEventListener('touchend', (e) => {
-      const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.target?.tagName === 'INPUT') return;
       const now = Date.now();
-      if (now - lastTouchEndTime <= 300) {
-        e.preventDefault();
-      }
-      lastTouchEndTime = now;
-    }, { passive: false });
-    document.addEventListener('touchmove', (e) => {
-      if (e.touches && e.touches.length > 1) {
-        e.preventDefault();
-      }
+      if (now - lastTouchEnd <= 300) e.preventDefault();
+      lastTouchEnd = now;
     }, { passive: false });
 
-    // =========================================================================
-    // 1. 全域常數、狀態與 DOM 參考
-    // =========================================================================
     const UNIFIED_MAX_HP = 10;
-    const MATCH_DURATION_SEC = 5 * 60; // 每場 5 分鐘
+    const MATCH_DURATION_SEC = 5 * 60;
     const ARENA_RADIUS = 24;
     const PLAYER_RADIUS = 0.65;
     const PLAYER_EYE_HEIGHT = 1.65;
+    const TOWER_TOP_Y = 3.6;
+    const TOWER_Z = -0.5;
+    const DEFAULT_FIREBASE_URL = 'https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/';
 
     const SKIN_COLORS = [
       { label: '暖白', hex: 0xfed7aa, css: '#fed7aa' },
       { label: '健康', hex: 0xf1c27d, css: '#f1c27d' },
       { label: '小麥', hex: 0xd9a066, css: '#d9a066' },
-      { label: '古銅', hex: 0xb87333, css: '#b87333' },
       { label: '冰藍', hex: 0xbae6fd, css: '#bae6fd' },
     ];
     const FACE_OPTIONS = [
-      { id: 'smile', label: '😊 微笑' },
-      { id: 'cute', label: '🥺 豆豆眼' },
-      { id: 'fierce', label: '😠 熱血' },
-      { id: 'cool', label: '😎 墨鏡' },
-      { id: 'wink', label: '😉 眨眼' },
-      { id: 'wow', label: '😲 驚訝' },
+      { id: 'smile', label: '😊 微笑' }, { id: 'cute', label: '🥺 豆豆' }, { id: 'fierce', label: '😠 熱血' },
+      { id: 'cool', label: '😎 墨鏡' }, { id: 'wink', label: '😉 眨眼' }, { id: 'wow', label: '😲 驚訝' },
     ];
     const SHIRT_COLORS = [
-      { label: '紫袍', hex: 0x6d28d9, css: '#6d28d9' },
-      { label: '天藍', hex: 0x0284c7, css: '#0284c7' },
-      { label: '緋紅', hex: 0xe11d48, css: '#e11d48' },
-      { label: '翠綠', hex: 0x059669, css: '#059669' },
-      { label: '琥珀', hex: 0xd97706, css: '#d97706' },
+      { label: '紫袍', hex: 0x6d28d9, css: '#6d28d9' }, { label: '天藍', hex: 0x0284c7, css: '#0284c7' },
+      { label: '緋紅', hex: 0xe11d48, css: '#e11d48' }, { label: '翠綠', hex: 0x059669, css: '#059669' },
       { label: '深黑', hex: 0x1e293b, css: '#1e293b' },
     ];
     const HAT_OPTIONS = [
-      { id: 'wizard', label: '🧙 巫師帽' },
-      { id: 'crown', label: '👑 皇冠' },
-      { id: 'cat', label: '🐱 貓耳' },
-      { id: 'goggles', label: '🥽 護目鏡' },
-      { id: 'halo', label: '😇 天使光環' },
-      { id: 'flower', label: '🌸 花冠' },
-      { id: 'bunny', label: '🐰 兔耳' },
-      { id: 'knight', label: '🛡️ 騎士盔' },
-      { id: 'beret', label: '🎨 貝雷帽' },
-      { id: 'headphones', label: '🎧 耳機' },
-      { id: 'star', label: '⭐ 星星髮飾' },
-      { id: 'none', label: '無' },
+      { id: 'wizard', label: '🧙 巫師' }, { id: 'crown', label: '👑 皇冠' }, { id: 'cat', label: '🐱 貓耳' },
+      { id: 'halo', label: '😇 光環' }, { id: 'bunny', label: '🐰 兔耳' }, { id: 'none', label: '無' },
     ];
     const WAND_STYLES = [
-      { id: 'elder', label: '接骨木魔杖' },
-      { id: 'holly', label: '冬青木經典' },
-      { id: 'vine', label: '籐木螺旋' },
-      { id: 'yew', label: '蛇木骨節' },
-      { id: 'phoenix', label: '🔥 鳳凰羽杖' },
-      { id: 'frost', label: '❄️ 冰晶法杖' },
-      { id: 'thunder', label: '⚡ 雷霆法杖' },
-      { id: 'moon', label: '🌙 月影法杖' },
+      { id: 'elder', label: '接骨木魔杖' }, { id: 'holly', label: '冬青木經典' },
+      { id: 'vine', label: '籐木螺旋' }, { id: 'yew', label: '蛇木骨節' },
     ];
     const WAND_BODY_COLORS = [
-      { label: '核桃木', hex: 0x6b4423, css: '#6b4423' },
-      { label: '黑檀木', hex: 0x1e293b, css: '#1e293b' },
+      { label: '核桃木', hex: 0x6b4423, css: '#6b4423' }, { label: '黑檀木', hex: 0x1e293b, css: '#1e293b' },
       { label: '橡木', hex: 0x9c6644, css: '#9c6644' },
-      { label: '象牙白', hex: 0xe2e8f0, css: '#e2e8f0' },
-      { label: '深紅木', hex: 0x7f1d1d, css: '#7f1d1d' },
     ];
     const WAND_CRYSTAL_COLORS = [
-      { label: '星辰紫', hex: 0xa855f7, css: '#a855f7' },
-      { label: '極光藍', hex: 0x38bdf8, css: '#38bdf8' },
-      { label: '烈焰紅', hex: 0xf43f5e, css: '#f43f5e' },
-      { label: '翡翠綠', hex: 0x10b981, css: '#10b981' },
+      { label: '星辰紫', hex: 0xa855f7, css: '#a855f7' }, { label: '極光藍', hex: 0x38bdf8, css: '#38bdf8' },
+      { label: '烈焰紅', hex: 0xf43f5e, css: '#f43f5e' }, { label: '翡翠綠', hex: 0x10b981, css: '#10b981' },
       { label: '聖光金', hex: 0xfacc15, css: '#facc15' },
-      { label: '冰霜白', hex: 0xf8fafc, css: '#f8fafc' },
     ];
 
     const customization = {
@@ -641,6 +287,8 @@
 
     const state = {
       running: false,
+      spectating: false,
+      spectateTargetId: null,
       timeLeft: MATCH_DURATION_SEC,
       score: 0,
       kills: 0,
@@ -650,31 +298,43 @@
       targetedId: null,
       lookMode: 'drag',
       roomCode: '5012',
-      useBroadcast: false,
     };
 
     let soundEnabled = true;
-    let bc = null;
+    let audioCtx = null;
+    function playTone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+    const SoundFX = {
+      castSpell: () => playTone(660, 1240, 0.18, 'triangle', 0.16),
+      hit: () => playTone(520, 220, 0.14, 'square', 0.12),
+      ko: () => { playTone(523, 784, 0.16, 'triangle', 0.16); setTimeout(() => playTone(784, 1046, 0.24, 'triangle', 0.16), 90); },
+      wrong: () => playTone(190, 130, 0.2, 'sawtooth', 0.11),
+      hurt: () => playTone(160, 80, 0.22, 'sawtooth', 0.15),
+    };
 
-    // Firebase 連線狀態
-    const DEFAULT_FIREBASE_URL = 'https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/';
-    let fbApp = null;
-    let fbDb = null;
-    let fbRoomRef = null;
-    let fbMyRef = null;
-    let fbShotsRef = null;
-    let fbSyncTimer = 0;
-    let leaderboardTimer = 0;
-    const myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
-    let myQuestion = null;
-    const remotePlayers = new Map();
-
+    // DOM
     const canvasMount = document.getElementById('canvas-mount');
     const labelsLayer = document.getElementById('labels-layer');
     const crosshairEl = document.getElementById('crosshair');
     const damageFlash = document.getElementById('damage-flash');
     const topHintEl = document.getElementById('top-hint');
     const matchTimerBadge = document.getElementById('match-timer-badge');
+    const spectatorBanner = document.getElementById('spectator-banner');
+    const spectatorNameEl = document.getElementById('spectator-name');
+    const switchSpectateBtn = document.getElementById('switch-spectate-btn');
     const hudLeftEl = document.getElementById('hud-left');
     const liveLeaderboardEl = document.getElementById('live-leaderboard');
     const hudRightEl = document.getElementById('hud-right');
@@ -695,2327 +355,580 @@
     const targetQEl = document.getElementById('target-q');
     const answerForm = document.getElementById('answer-form');
     const answerInput = document.getElementById('answer-input');
-    const lookModeBtn = document.getElementById('look-mode-btn');
-    const radarCanvas = document.getElementById('radar-canvas');
-    const radarCtx = radarCanvas.getContext('2d');
+    const radarCtx = document.getElementById('radar-canvas').getContext('2d');
 
-    // =========================================================================
-    // 2. Web Audio API 合成音效
-    // =========================================================================
-    let audioCtx = null;
-    function ensureAudio() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-    }
-    function playTone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
-      if (!soundEnabled) return;
-      ensureAudio();
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + dur);
-    }
-    const SoundFX = {
-      castSpell: () => playTone(660, 1240, 0.18, 'triangle', 0.16),
-      hit: () => playTone(520, 220, 0.14, 'square', 0.12),
-      ko: () => { playTone(523, 784, 0.16, 'triangle', 0.16); setTimeout(() => playTone(784, 1046, 0.24, 'triangle', 0.16), 90); },
-      wrong: () => playTone(190, 130, 0.2, 'sawtooth', 0.11),
-      hurt: () => playTone(160, 80, 0.22, 'sawtooth', 0.15),
-      victory: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f * 1.05, 0.24, 'triangle', 0.14), i * 110)),
-    };
-
-    // =========================================================================
-    // 3. UI 輔助函式與排行榜
-    // =========================================================================
     let toastTimer = null;
     function showToast(msg, colorClass = 'text-white') {
       toastText.textContent = msg;
       toastText.className = `bg-slate-900/90 text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl ${colorClass}`;
       toastEl.style.opacity = '1';
-      if (toastTimer) clearTimeout(toastTimer);
+      clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 1800);
     }
-
     function addKillFeed(text, colorClass = 'text-white') {
       const row = document.createElement('div');
-      row.className = `bg-slate-900/80 backdrop-blur-sm text-[11px] font-bold px-2.5 py-1 rounded-xl border border-white/20 shadow ${colorClass}`;
+      row.className = `bg-slate-900/80 text-[11px] font-bold px-2.5 py-1 rounded-xl border border-white/20 ${colorClass}`;
       row.textContent = text;
       killFeed.prepend(row);
       while (killFeed.children.length > 4) killFeed.lastChild.remove();
       setTimeout(() => row.remove(), 6000);
     }
-
-    function triggerHurtFlash() {
-      damageFlash.style.opacity = '1';
-      setTimeout(() => { damageFlash.style.opacity = '0'; }, 180);
-    }
-
-    function triggerShake() {
-      const el = document.getElementById('game-container');
-      el.classList.remove('shaking');
-      void el.offsetWidth;
-      el.classList.add('shaking');
-    }
-
-    function spawnDamagePopup(x, y, text) {
-      const el = document.createElement('div');
-      el.className = 'dmg-popup';
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.textContent = text;
-      labelsLayer.appendChild(el);
-      setTimeout(() => el.remove(), 880);
-    }
-
-    function formatTimeMMSS(sec) {
+    function formatMMSS(sec) {
       const s = Math.max(0, Math.ceil(sec));
-      const m = Math.floor(s / 60);
-      const r = s % 60;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
-    function updateTimerUI() {
-      matchTimerBadge.textContent = `⏱️ ${formatTimeMMSS(state.timeLeft)}`;
-      if (state.timeLeft <= 30) {
-        matchTimerBadge.className = 'bg-rose-900/95 backdrop-blur-md text-rose-200 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-rose-400 shadow-xl tabular-nums animate-pulse';
-      } else {
-        matchTimerBadge.className = 'bg-slate-900/90 backdrop-blur-md text-amber-300 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-amber-400/80 shadow-xl tabular-nums';
-      }
-    }
-
-    function getSortedLeaderboard() {
-      const list = [{
-        id: myPlayerId,
-        name: customization.name,
-        score: state.score,
-        kills: state.kills,
-        isMe: true,
-      }];
-      remotePlayers.forEach((rp) => {
-        list.push({
-          id: rp.id,
-          name: rp.name,
-          score: rp.score || 0,
-          kills: rp.kills || 0,
-          isMe: false,
-        });
-      });
-      list.sort((a, b) => (b.score - a.score) || (b.kills - a.kills) || a.name.localeCompare(b.name, 'zh-Hant'));
-      return list;
-    }
-
-    function renderLiveLeaderboard() {
-      const list = getSortedLeaderboard().slice(0, 5);
-      liveLeaderboardEl.innerHTML = '';
-      list.forEach((p, idx) => {
-        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
-        const row = document.createElement('div');
-        row.className = `flex items-center justify-between gap-1 ${p.isMe ? 'text-sky-300 font-black' : 'text-slate-100'}`;
-        row.innerHTML = `<span class="truncate">${medal} ${p.name}</span><span class="tabular-nums shrink-0">${p.score}/${p.kills}</span>`;
-        liveLeaderboardEl.appendChild(row);
-      });
-    }
-
-    // =========================================================================
-    // 4. 五年級數學題庫與等價判題
-    // =========================================================================
+    // 題庫
     const QUESTION_BANK = [
-      { q: '1.2 + 2.8 = ?', ans: 4, disp: '4' },
-      { q: '5.4 - 1.9 = ?', ans: 3.5, disp: '3.5' },
-      { q: '0.6 × 7 = ?', ans: 4.2, disp: '4.2' },
-      { q: '2.5 × 4 = ?', ans: 10, disp: '10' },
-      { q: '3.6 ÷ 0.6 = ?', ans: 6, disp: '6' },
-      { q: '4.8 ÷ 4 = ?', ans: 1.2, disp: '1.2' },
-      { q: '1/2 + 1/4 = ?', ans: 0.75, disp: '3/4' },
-      { q: '1/3 + 1/6 = ?', ans: 0.5, disp: '1/2' },
-      { q: '3/4 - 1/2 = ?', ans: 0.25, disp: '1/4' },
-      { q: '2/5 + 1/5 = ?', ans: 0.6, disp: '3/5' },
-      { q: '5/6 - 1/3 = ?', ans: 0.5, disp: '1/2' },
-      { q: '1/2 + 1/5 = ?', ans: 0.7, disp: '7/10' },
-      { q: '180° - 65° = ?', ans: 115, disp: '115' },
-      { q: '直角 + 35° = ?', ans: 125, disp: '125' },
-      { q: '長3 寬4 高2 體積=?', ans: 24, disp: '24' },
-      { q: '邊長3 正方體體積=?', ans: 27, disp: '27' },
-      { q: '1.5 + 0.75 = ?', ans: 2.25, disp: '2.25' },
-      { q: '0.8 × 5 = ?', ans: 4, disp: '4' },
-      { q: '7.2 ÷ 8 = ?', ans: 0.9, disp: '0.9' },
-      { q: '2 - 0.65 = ?', ans: 1.35, disp: '1.35' },
+      { q: '1.2 + 2.8 = ?', ans: 4, disp: '4' }, { q: '5.4 - 1.9 = ?', ans: 3.5, disp: '3.5' },
+      { q: '0.6 × 7 = ?', ans: 4.2, disp: '4.2' }, { q: '2.5 × 4 = ?', ans: 10, disp: '10' },
+      { q: '3.6 ÷ 0.6 = ?', ans: 6, disp: '6' }, { q: '1/2 + 1/4 = ?', ans: 0.75, disp: '3/4' },
+      { q: '1/3 + 1/6 = ?', ans: 0.5, disp: '1/2' }, { q: '3/4 - 1/2 = ?', ans: 0.25, disp: '1/4' },
+      { q: '180° - 65° = ?', ans: 115, disp: '115' }, { q: '長3 寬4 高2 體積=?', ans: 24, disp: '24' },
     ];
-
-    function pickQuestion(usedSet) {
-      const pool = QUESTION_BANK.filter((item) => !usedSet.has(item.q));
-      const list = pool.length > 0 ? pool : QUESTION_BANK;
-      return list[Math.floor(Math.random() * list.length)];
-    }
-
-    function parseAnswerValue(str) {
+    const pickQuestion = () => QUESTION_BANK[Math.floor(Math.random() * QUESTION_BANK.length)];
+    function parseAns(str) {
       const s = str.trim().replace(/\s+/g, '');
       if (!s) return NaN;
       if (s.includes('/')) {
-        const parts = s.split('/');
-        if (parts.length !== 2) return NaN;
-        const a = Number(parts[0]);
-        const b = Number(parts[1]);
-        if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) return NaN;
-        return a / b;
+        const [a, b] = s.split('/').map(Number);
+        return (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) ? NaN : a / b;
       }
       return Number(s);
     }
 
-    function isAnswerMatch(userVal, targetAns) {
-      return Math.abs(userVal - targetAns) < 0.015;
-    }
-
-    // =========================================================================
-    // 5. Three.js 場景、燈光、圍牆與可進入建築／階梯／地道
-    // =========================================================================
+    // Three.js 場景
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 38, 92);
-
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     canvasMount.appendChild(renderer.domElement);
-
     scene.add(new THREE.AmbientLight(0xffffff, 0.72));
     const sun = new THREE.DirectionalLight(0xfff7ed, 0.85);
-    sun.position.set(18, 32, 20);
-    sun.castShadow = true;
-    scene.add(sun);
+    sun.position.set(18, 32, 20); sun.castShadow = true; scene.add(sun);
 
-    const floorGeo = new THREE.PlaneGeometry(ARENA_RADIUS * 2.2, ARENA_RADIUS * 2.2);
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_RADIUS * 2.2, ARENA_RADIUS * 2.2), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     scene.add(new THREE.GridHelper(ARENA_RADIUS * 2, 24, 0x16a34a, 0x22c55e));
 
-    const obstacles = [];
-    const obstacleMeshes = [];
-    const walkables = [];
-    const stairs = [];
-
-    function addObstacle(x, y, z, w, h, d, color, isWalkable = false, isStair = false) {
-      const geo = new THREE.BoxGeometry(w, h, d);
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, y + h / 2, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-      obstacleMeshes.push(mesh);
-
-      const box = {
-        minX: x - w / 2,
-        maxX: x + w / 2,
-        minY: y,
-        maxY: y + h,
-        minZ: z - d / 2,
-        maxZ: z + d / 2,
-      };
-      if (isWalkable) {
-        walkables.push(box);
-        if (isStair) stairs.push(box);
-      } else {
-        obstacles.push(box);
-      }
-      return mesh;
+    const obstacles = [], obstacleMeshes = [], stairs = [];
+    function addObstacle(x, y, z, w, h, d, color, isStair = false) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+      m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      obstacleMeshes.push(m);
+      const box = { minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 };
+      (isStair ? stairs : obstacles).push(box);
     }
-
-    function addTrimmedWall(x, y, z, w, h, d, color) {
-      addObstacle(x, y, z, w, h, d, color, false);
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
-      );
-      cap.position.set(x, y + h + 0.12, z);
-      scene.add(cap);
-    }
-
-    const W_H = 5.0;
-    const W_T = 1.6;
     const R = ARENA_RADIUS;
-    addTrimmedWall(0, 0, -R, R * 2, W_H, W_T, 0x64748b);
-    addTrimmedWall(0, 0, R, R * 2, W_H, W_T, 0x64748b);
-    addTrimmedWall(-R, 0, 0, W_T, W_H, R * 2, 0x64748b);
-    addTrimmedWall(R, 0, 0, W_T, W_H, R * 2, 0x64748b);
-    [[-R, -R], [R, -R], [-R, R], [R, R]].forEach(([tx, tz]) => {
-      addObstacle(tx, 0, tz, 3.2, 6.8, 3.2, 0x475569, false);
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(2.6, 3.2, 4),
-        new THREE.MeshStandardMaterial({ color: 0x6d28d9 })
-      );
-      cone.position.set(tx, 8.4, tz);
-      cone.rotation.y = Math.PI / 4;
-      scene.add(cone);
+    addObstacle(0, 0, -R, R * 2, 5, 1.6, 0x64748b); addObstacle(0, 0, R, R * 2, 5, 1.6, 0x64748b);
+    addObstacle(-R, 0, 0, 1.6, 5, R * 2, 0x64748b); addObstacle(R, 0, 0, 1.6, 5, R * 2, 0x64748b);
+    addObstacle(0, 0, TOWER_Z, 4.2, 3.6, 4.2, 0x1e293b);
+    [[-10, -17, 1], [10, -17, -1]].forEach(([cx, cz, dir]) => {
+      for (let i = 0; i < 4; i++) addObstacle(cx + dir * i * 1.15, 0, cz, 1.2, (i + 1) * 0.65, 3, 0xd97706, true);
     });
 
-    function buildCabin(cx, cz, roofColor) {
-      addTrimmedWall(cx - 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
-      addTrimmedWall(cx + 2.6, 0, cz, 0.6, 3.8, 5.2, 0xcbd5e1);
-      addTrimmedWall(cx - 1.7, 0, cz - 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
-      addTrimmedWall(cx + 1.7, 0, cz - 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
-      addTrimmedWall(cx - 1.7, 0, cz + 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
-      addTrimmedWall(cx + 1.7, 0, cz + 2.4, 2.0, 3.8, 0.6, 0xcbd5e1);
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(4.5, 2.8, 4),
-        new THREE.MeshStandardMaterial({ color: roofColor })
-      );
-      roof.position.set(cx, 5.4, cz);
-      roof.rotation.y = Math.PI / 4;
-      scene.add(roof);
-    }
-    buildCabin(-13, -10, 0x4f46e5);
-    buildCabin(13, -10, 0xdc2626);
-
-    function buildTunnel(cx, cz, length, width, horizontal) {
-      const h = 3.2;
-      if (horizontal) {
-        addTrimmedWall(cx, 0, cz - width / 2, length, h, 0.7, 0x94a3b8);
-        addTrimmedWall(cx, 0, cz + width / 2, length, h, 0.7, 0x94a3b8);
-        addObstacle(cx, h, cz, length, 0.5, width + 0.8, 0x64748b, true);
-      } else {
-        addTrimmedWall(cx - width / 2, 0, cz, 0.7, h, length, 0x94a3b8);
-        addTrimmedWall(cx + width / 2, 0, cz, 0.7, h, length, 0x94a3b8);
-        addObstacle(cx, h, cz, width + 0.8, 0.5, length, 0x64748b, true);
-      }
-    }
-    buildTunnel(0, 6.5, 8.5, 4.2, true);
-    buildTunnel(-14, 5.5, 8.0, 4.0, false);
-    buildTunnel(14, 5.5, 8.0, 4.0, false);
-
-    function buildStairPlatform(cx, cz, dirX) {
-      for (let i = 0; i < 4; i++) {
-        addObstacle(cx + dirX * (i * 1.15), 0, cz, 1.2, (i + 1) * 0.65, 3.0, 0xd97706, true, true);
-      }
-      addObstacle(cx + dirX * 5.6, 0, cz, 3.8, 2.6, 4.2, 0xb45309, true, true);
-    }
-    buildStairPlatform(-10, -17, 1);
-    buildStairPlatform(10, -17, -1);
-
-    [[-6, -3], [6, -3], [-6, 12], [6, 12], [0, -12]].forEach(([bx, bz]) => {
-      addObstacle(bx, 0, bz, 2.0, 1.6, 2.0, 0xa16207, false);
-      addObstacle(bx + 0.3, 1.6, bz - 0.2, 1.2, 1.1, 1.2, 0xca8a04, false);
-    });
-
-    [
-      [-18.5, -18.5, 1, 1],
-      [18.5, -18.5, -1, 1],
-      [-18.5, 18.5, 1, -1],
-      [18.5, 18.5, -1, -1],
-    ].forEach(([cx, cz, sx, sz]) => {
-      addTrimmedWall(cx + sx * 1.4, 0, cz, 3.6, 2.4, 0.7, 0x64748b);
-      addTrimmedWall(cx, 0, cz + sz * 1.4, 0.7, 2.4, 3.6, 0x64748b);
-      addObstacle(cx + sx * 1.2, 0, cz + sz * 1.2, 1.4, 1.2, 1.4, 0xb45309, false);
-    });
-
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
-    const pathNS = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, ARENA_RADIUS * 1.9), pathMat);
-    pathNS.position.set(0, 0.03, 0);
-    pathNS.receiveShadow = true;
-    scene.add(pathNS);
-    const pathEW = new THREE.Mesh(new THREE.BoxGeometry(ARENA_RADIUS * 1.9, 0.06, 3.2), pathMat);
-    pathEW.position.set(0, 0.03, 0);
-    pathEW.receiveShadow = true;
-    scene.add(pathEW);
-
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-    [[-16, 18, -14], [14, 21, -18], [-8, 22, 12], [18, 19, 10]].forEach(([cx, cy, cz]) => {
-      const cGroup = new THREE.Group();
-      const p1 = new THREE.Mesh(new THREE.BoxGeometry(6, 1.6, 3.4), cloudMat);
-      const p2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 2.8), cloudMat);
-      p2.position.set(0.8, 1.1, 0);
-      cGroup.add(p1, p2);
-      cGroup.position.set(cx, cy, cz);
-      scene.add(cGroup);
-    });
-
-    const TOWER_TOP_Y = 3.6;
-    const TOWER_Z = -0.5;
-    function buildBossTower() {
-      addObstacle(0, 0, TOWER_Z, 5.2, 0.6, 5.2, 0x1e1b4b, false);
-      addObstacle(0, 0.6, TOWER_Z, 4.2, 0.6, 4.2, 0x312e81, false);
-      addObstacle(0, 1.2, TOWER_Z, 3.2, 2.4, 3.2, 0x1e293b, false);
-
-      [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]].forEach(([ox, oz]) => {
-        const pillar = new THREE.Mesh(
-          new THREE.BoxGeometry(0.5, 4.1, 0.5),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.5 })
-        );
-        pillar.position.set(ox, 2.05, TOWER_Z + oz);
-        scene.add(pillar);
-
-        const tip = new THREE.Mesh(
-          new THREE.ConeGeometry(0.38, 0.9, 4),
-          new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 0.85 })
-        );
-        tip.position.set(ox, 4.55, TOWER_Z + oz);
-        tip.rotation.y = Math.PI / 4;
-        scene.add(tip);
-      });
-
-      const topPlate = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.15, 2.35, 0.25, 8),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.7 })
-      );
-      topPlate.position.set(0, TOWER_TOP_Y + 0.12, TOWER_Z);
-      scene.add(topPlate);
-
-      const runeRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.9, 0.08, 8, 32),
-        new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 1.0 })
-      );
-      runeRing.rotation.x = Math.PI / 2;
-      runeRing.position.set(0, TOWER_TOP_Y + 0.27, TOWER_Z);
-      scene.add(runeRing);
-    }
-    buildBossTower();
-
-    const STEP_UP_HEIGHT = 0.70;
-
-    function overlapsXZ(x, z, r, box) {
-      return x + r > box.minX && x - r < box.maxX &&
-             z + r > box.minZ && z - r < box.maxZ;
-    }
-
-    function obstacleOverlapDepth(x, z, r, box) {
-      if (!overlapsXZ(x, z, r, box)) return 0;
-      const dx = Math.min(x + r - box.minX, box.maxX - (x - r));
-      const dz = Math.min(z + r - box.minZ, box.maxZ - (z - r));
-      return Math.max(0, Math.min(dx, dz));
-    }
-
-    function getSupportTopAt(x, z, r = PLAYER_RADIUS * 0.72) {
-      let top = 0;
-      for (const step of stairs) {
-        if (overlapsXZ(x, z, r, step)) {
-          top = Math.max(top, step.maxY);
-        }
-      }
-      return top;
-    }
-
-    function tryMovePlayerAxis(axis, amount) {
-      if (Math.abs(amount) < 0.000001) return;
-
-      const nx = player.pos.x + (axis === 'x' ? amount : 0);
-      const nz = player.pos.z + (axis === 'z' ? amount : 0);
-      const r = PLAYER_RADIUS;
-
-      for (const ob of obstacles) {
-        const oldDepth = obstacleOverlapDepth(player.pos.x, player.pos.z, r, ob);
-        const newDepth = obstacleOverlapDepth(nx, nz, r, ob);
-        if (newDepth > 0.001 && (oldDepth <= 0.001 || newDepth >= oldDepth - 0.001)) {
-          return;
-        }
-      }
-
-      for (const step of stairs) {
-        const hitR = r * 0.78;
-        if (!overlapsXZ(nx, nz, hitR, step)) continue;
-        const feetY = player.pos.y;
-        const maxStepClimb = player.onGround && player.velY <= 0 ? STEP_UP_HEIGHT + 0.06 : 0.25;
-        if (feetY < step.maxY - maxStepClimb && feetY + PLAYER_EYE_HEIGHT > step.minY + 0.05) {
-          const wasInside = overlapsXZ(player.pos.x, player.pos.z, hitR, step);
-          if (!wasInside) return;
-        }
-      }
-
-      if (axis === 'x') player.pos.x = nx;
-      else player.pos.z = nz;
-
-      const supportY = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.65);
-      if (supportY > player.pos.y && supportY - player.pos.y <= STEP_UP_HEIGHT + 0.12 && player.velY <= 1.2) {
-        player.pos.y = supportY;
-        player.velY = 0;
-        player.onGround = true;
-      }
-    }
-
-    function getGroundHeight(x, z, previousY, currentY) {
-      let best = 0;
-      for (const step of stairs) {
-        if (!overlapsXZ(x, z, PLAYER_RADIUS * 0.65, step)) continue;
-        if (previousY >= step.maxY - 0.55 && currentY <= step.maxY + 0.12) {
-          best = Math.max(best, step.maxY);
-        }
-      }
-      return best;
-    }
-
-    const raycaster = new THREE.Raycaster();
-    function hasLineOfSight(from, to) {
-      const dir = new THREE.Vector3().subVectors(to, from);
-      const dist = dir.length();
-      if (dist < 0.01) return true;
-      raycaster.set(from, dir.normalize());
-      raycaster.near = 0.2;
-      raycaster.far = dist - 0.2;
-      return raycaster.intersectObjects(obstacleMeshes, false).length === 0;
-    }
-
-    // =========================================================================
-    // 6. 臉部貼圖、帽子、哈利波特風 3D 魔杖與方塊角色
-    // =========================================================================
     function createFaceTexture(faceType, skinHex) {
-      const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 128;
+      const c = document.createElement('canvas'); c.width = c.height = 128;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#' + skinHex.toString(16).padStart(6, '0');
-      ctx.fillRect(0, 0, 128, 128);
-
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-
-      if (faceType === 'cool') {
-        ctx.fillRect(16, 38, 40, 26);
-        ctx.fillRect(72, 38, 40, 26);
-        ctx.fillRect(56, 46, 16, 6);
-        ctx.beginPath(); ctx.moveTo(42, 88); ctx.quadraticCurveTo(64, 102, 88, 86); ctx.stroke();
-      } else if (faceType === 'fierce') {
-        ctx.beginPath(); ctx.arc(40, 52, 8, 0, Math.PI * 2); ctx.arc(88, 52, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(24, 34); ctx.lineTo(54, 46); ctx.moveTo(104, 34); ctx.lineTo(74, 46); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(40, 96); ctx.quadraticCurveTo(64, 78, 88, 96); ctx.stroke();
-      } else if (faceType === 'wink') {
-        ctx.beginPath(); ctx.arc(40, 52, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(76, 52); ctx.lineTo(100, 52); ctx.stroke();
-        ctx.beginPath(); ctx.arc(64, 78, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      } else if (faceType === 'wow') {
-        ctx.beginPath(); ctx.arc(40, 48, 9, 0, Math.PI * 2); ctx.arc(88, 48, 9, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(64, 88, 12, 0, Math.PI * 2); ctx.stroke();
-      } else if (faceType === 'cute') {
-        ctx.beginPath(); ctx.arc(40, 50, 11, 0, Math.PI * 2); ctx.arc(88, 50, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(36, 46, 4, 0, Math.PI * 2); ctx.arc(84, 46, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(64, 84, 10, 0, Math.PI); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.arc(40, 50, 8, 0, Math.PI * 2); ctx.arc(88, 50, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(64, 72, 24, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      }
-
+      ctx.fillStyle = '#' + skinHex.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(40, 50, 8, 0, Math.PI * 2); ctx.arc(88, 50, 8, 0, Math.PI * 2); ctx.fill();
+      if (faceType === 'fierce') { ctx.beginPath(); ctx.moveTo(24, 34); ctx.lineTo(54, 46); ctx.moveTo(104, 34); ctx.lineTo(74, 46); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(64, 72, 24, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
       return new THREE.CanvasTexture(c);
     }
-
-    function createHatMesh(hatType) {
+    function createWandMesh(style, bodyHex, crystalObj) {
       const g = new THREE.Group();
-      const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.24 });
-      const dark = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.5 });
-      const pink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 });
-      const silver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.28 });
-      if (hatType === 'wizard') {
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 20), dark);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.15, 16), new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.55 }));
-        cone.position.y = 0.6;
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 8, 24), gold);
-        band.position.y = 0.12;
-        g.add(brim, cone, band);
-      } else if (hatType === 'crown') {
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.28, 10), gold);
-        band.position.y = 0.14;
-        g.add(band);
-        for (let i = 0; i < 5; i++) {
-          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), gold);
-          spike.position.set(-0.36 + i * 0.18, 0.38, 0);
-          g.add(spike);
-        }
-        const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
-        jewel.position.set(0, 0.18, 0.43); g.add(jewel);
-      } else if (hatType === 'cat' || hatType === 'bunny') {
-        const earMat = hatType === 'cat' ? pink : new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
-        [-0.28, 0.28].forEach((x) => {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(hatType === 'cat' ? 0.18 : 0.2, hatType === 'cat' ? 0.42 : 0.72, 5), earMat);
-          ear.position.set(x, hatType === 'cat' ? 0.2 : 0.34, 0);
-          ear.rotation.z = x < 0 ? 0.12 : -0.12;
-          g.add(ear);
-          if (hatType === 'bunny') {
-            const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.48, 5), pink);
-            inner.position.set(x, 0.36, 0.12); inner.rotation.z = x < 0 ? 0.12 : -0.12; g.add(inner);
-          }
-        });
-      } else if (hatType === 'goggles') {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.16), dark); strap.position.set(0, -0.06, 0.27); g.add(strap);
-        [-0.23, 0.23].forEach((x) => {
-          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.35, roughness: 0.18, transparent: true, opacity: 0.88 }));
-          lens.rotation.x = Math.PI / 2; lens.position.set(x, -0.05, 0.36); g.add(lens);
-          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 20), gold); rim.position.set(x, -0.05, 0.42); g.add(rim);
-        });
-      } else if (hatType === 'halo') {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.055, 10, 32), gold);
-        ring.position.y = 0.42; ring.rotation.x = 0.12; g.add(ring);
-        const glow = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.09, 8, 32), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24 }));
-        glow.position.copy(ring.position); glow.rotation.copy(ring.rotation); g.add(glow);
-      } else if (hatType === 'flower') {
-        for (let i = 0; i < 9; i++) {
-          const a = i * Math.PI * 2 / 9;
-          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), i % 2 ? pink : new THREE.MeshStandardMaterial({ color: 0xfde68a }));
-          petal.scale.set(1, 0.65, 0.55); petal.position.set(Math.cos(a) * 0.48, 0.1, Math.sin(a) * 0.42); g.add(petal);
-        }
-        const center = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), gold); center.position.set(0, 0.14, 0.42); g.add(center);
-      } else if (hatType === 'knight') {
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.53, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), silver); dome.position.y = 0.03; g.add(dome);
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.12), dark); visor.position.set(0, -0.12, 0.43); g.add(visor);
-        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 5), new THREE.MeshStandardMaterial({ color: 0xef4444 })); crest.position.set(0, 0.55, 0); g.add(crest);
-      } else if (hatType === 'beret') {
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 10), new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.85 }));
-        cap.scale.set(1, 0.38, 0.92); cap.position.set(0, 0.08, 0); g.add(cap);
-        const button = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), gold); button.position.set(0.12, 0.29, 0); g.add(button);
-      } else if (hatType === 'headphones') {
-        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.07, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35 }));
-        arc.rotation.z = Math.PI; arc.position.y = 0.18; g.add(arc);
-        [-0.48, 0.48].forEach((x) => { const cup = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.22), new THREE.MeshStandardMaterial({ color: 0x7c3aed, metalness: 0.25 })); cup.position.set(x, -0.02, 0); g.add(cup); });
-      } else if (hatType === 'star') {
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), gold); star.position.set(0.34, 0.28, 0.28); g.add(star);
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 8, 24), new THREE.MeshStandardMaterial({ color: 0x7c3aed })); band.position.y = 0.03; g.add(band);
-      }
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.056, 0.96, 10), new THREE.MeshStandardMaterial({ color: bodyHex }));
+      shaft.position.y = 0.48; g.add(shaft);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color: crystalObj.hex, emissive: crystalObj.hex, emissiveIntensity: 1.2 }));
+      gem.position.y = 1.04; g.add(gem);
+      g.userData = { gem };
       return g;
     }
-
-    function createWandMesh(style, bodyHex, crystalObj) {
-      const group = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.45, metalness: 0.1 });
-      const metalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.22 });
-      const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.28 });
-      const gemMat = new THREE.MeshStandardMaterial({
-        color: crystalObj.hex,
-        emissive: crystalObj.hex,
-        emissiveIntensity: 1.25,
-        roughness: 0.12,
-      });
-
-      if (style === 'elder') {
-        const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), darkMetalMat);
-        pommel.position.y = -0.05;
-        group.add(pommel);
-        for (let i = 0; i < 7; i++) {
-          const r = 0.068 - i * 0.0065;
-          const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), bodyMat);
-          seg.position.y = i * 0.145;
-          seg.scale.set(1.0, 1.25, 1.0);
-          group.add(seg);
-          if (i < 6) {
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, 0.011, 8, 16), metalMat);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.y = i * 0.145 + 0.075;
-            group.add(ring);
-          }
-        }
-      } else if (style === 'vine') {
-        const corePts = [
-          new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(0.015, 0.35, 0.01),
-          new THREE.Vector3(-0.012, 0.7, -0.01),
-          new THREE.Vector3(0, 0.96, 0),
-        ];
-        const shaft = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(corePts), 20, 0.036, 10, false), bodyMat);
-        group.add(shaft);
-        const pts = [];
-        for (let i = 0; i <= 32; i++) {
-          const t = i / 32;
-          const r = 0.058 * (1 - t * 0.35);
-          pts.push(new THREE.Vector3(Math.cos(t * Math.PI * 6) * r, t * 0.9, Math.sin(t * Math.PI * 6) * r));
-        }
-        const vine = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.014, 8, false),
-          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 })
-        );
-        group.add(vine);
-        const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
-        for (let i = 0; i < 4; i++) {
-          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 4), leafMat);
-          const ang = (i * Math.PI) / 2;
-          leaf.position.set(Math.cos(ang) * 0.075, 0.92, Math.sin(ang) * 0.075);
-          leaf.rotation.z = -Math.cos(ang) * 0.7;
-          leaf.rotation.x = Math.sin(ang) * 0.7;
-          group.add(leaf);
-        }
-      } else if (style === 'yew') {
-        const pts = [
-          new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(0.065, 0.28, 0.02),
-          new THREE.Vector3(-0.05, 0.62, -0.015),
-          new THREE.Vector3(0, 0.94, 0),
-        ];
-        const shaft = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.042, 10, false),
-          bodyMat
-        );
-        group.add(shaft);
-
-        const coilPts = [];
-        for (let i = 0; i <= 20; i++) {
-          const t = i / 20;
-          const ang = t * Math.PI * 4;
-          coilPts.push(new THREE.Vector3(Math.cos(ang) * 0.056, t * 0.3, Math.sin(ang) * 0.056));
-        }
-        const coil = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts), 24, 0.012, 8, false),
-          darkMetalMat
-        );
-        group.add(coil);
-
-        for (let i = 0; i < 4; i++) {
-          const ang = (i * Math.PI) / 2;
-          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.22, 5), darkMetalMat);
-          claw.position.set(Math.cos(ang) * 0.075, 0.98, Math.sin(ang) * 0.075);
-          claw.rotation.z = -Math.cos(ang) * 0.38;
-          claw.rotation.x = Math.sin(ang) * 0.38;
-          group.add(claw);
-        }
-      } else if (style === 'phoenix' || style === 'frost' || style === 'thunder' || style === 'moon') {
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.062, 0.98, 12), bodyMat);
-        shaft.position.y = 0.48; group.add(shaft);
-        const accentHex = style === 'phoenix' ? 0xf97316 : style === 'frost' ? 0x7dd3fc : style === 'thunder' ? 0xfacc15 : 0xc4b5fd;
-        const accent = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.25, metalness: 0.35, roughness: 0.3 });
-        for (let i = 0; i < 3; i++) {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065 - i * 0.006, 0.012, 8, 18), style === 'moon' ? metalMat : accent);
-          ring.rotation.x = Math.PI / 2; ring.position.y = 0.18 + i * 0.13; group.add(ring);
-        }
-        if (style === 'phoenix') {
-          [-1, 1].forEach((side) => { const wing = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 5), accent); wing.position.set(side * 0.1, 0.83, 0); wing.rotation.z = side * Math.PI / 2.7; group.add(wing); });
-        } else if (style === 'frost') {
-          for (let i = 0; i < 4; i++) { const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.25, 5), accent); const a = i * Math.PI / 2; spike.position.set(Math.cos(a) * 0.07, 0.84, Math.sin(a) * 0.07); spike.rotation.z = -Math.cos(a) * 0.5; spike.rotation.x = Math.sin(a) * 0.5; group.add(spike); }
-        } else if (style === 'thunder') {
-          const bolt = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), accent); bolt.scale.set(0.55, 1.8, 0.55); bolt.position.set(0.09, 0.82, 0); group.add(bolt);
-        } else {
-          const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20, Math.PI * 1.45), accent); crescent.position.y = 0.88; crescent.rotation.z = -0.7; group.add(crescent);
-        }
-      } else {
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.054, 0.96, 14), bodyMat);
-        shaft.position.y = 0.48;
-        group.add(shaft);
-
-        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.28, 12), darkMetalMat);
-        handle.position.y = 0.14;
-        group.add(handle);
-
-        const guard1 = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 8, 20), metalMat);
-        guard1.rotation.x = Math.PI / 2;
-        guard1.position.y = 0.30;
-        const guard2 = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 8, 20), metalMat);
-        guard2.rotation.x = Math.PI / 2;
-        guard2.position.y = 0.34;
-        group.add(guard1, guard2);
-      }
-
-      let gem;
-      let halo;
-      if (style === 'elder') {
-        gem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), gemMat);
-        gem.position.y = 1.04;
-        halo = new THREE.Group();
-        halo.position.y = 1.04;
-        const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.015, 8, 24), metalMat);
-        const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 8, 24), gemMat);
-        r2.rotation.x = Math.PI / 2;
-        halo.add(r1, r2);
-      } else if (style === 'vine') {
-        gem = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 12), gemMat);
-        gem.scale.set(0.88, 1.35, 0.88);
-        gem.position.y = 1.06;
-        halo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 8, 22), gemMat);
-        halo.position.y = 1.04;
-        halo.rotation.x = Math.PI / 3;
-      } else if (style === 'yew') {
-        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.125, 0), gemMat);
-        gem.scale.set(0.82, 1.4, 0.82);
-        gem.position.y = 1.06;
-        halo = new THREE.Group();
-        halo.position.y = 1.06;
-        const hr1 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.016, 8, 16), gemMat);
-        hr1.rotation.y = Math.PI / 4;
-        const hr2 = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 8, 16), darkMetalMat);
-        hr2.rotation.x = Math.PI / 2.6;
-        halo.add(hr1, hr2);
-      } else if (style === 'phoenix') {
-        gem = new THREE.Mesh(new THREE.TetrahedronGeometry(0.15, 0), gemMat); gem.scale.set(0.9, 1.45, 0.9); gem.position.y = 1.08;
-        halo = new THREE.Group(); halo.position.y = 1.04;
-        const h1 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 8, 22), metalMat); h1.rotation.x = Math.PI / 2.8;
-        const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 8, 22), gemMat); h2.rotation.y = Math.PI / 2; halo.add(h1, h2);
-      } else if (style === 'frost') {
-        gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), gemMat); gem.position.y = 1.08;
-        halo = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 8, 24), gemMat); halo.position.y = 1.05; halo.rotation.x = Math.PI / 2;
-      } else if (style === 'thunder') {
-        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), gemMat); gem.scale.set(0.7, 1.55, 0.7); gem.position.y = 1.08;
-        halo = new THREE.Group(); halo.position.y = 1.05;
-        const h1 = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.016, 8, 20), metalMat); h1.rotation.y = Math.PI / 2;
-        const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 8, 20), gemMat); h2.rotation.x = Math.PI / 2; halo.add(h1, h2);
-      } else if (style === 'moon') {
-        gem = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), gemMat); gem.scale.set(0.85, 1.3, 0.85); gem.position.y = 1.07;
-        halo = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.014, 8, 24), metalMat); halo.position.y = 1.05; halo.rotation.z = Math.PI / 3;
-      } else {
-        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), gemMat);
-        gem.position.y = 1.04;
-        halo = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.016, 8, 22), gemMat);
-        halo.position.y = 1.04;
-      }
-      group.add(gem, halo);
-
-      group.userData = { gem, gemMat, halo };
-      return group;
-    }
-
     function createBlockyCharacter(opts) {
       const root = new THREE.Group();
-      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinColor, roughness: 0.7 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirtColor, roughness: 0.6 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pantsColor || 0x1e293b, roughness: 0.8 });
-
+      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinColor });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirtColor });
       const faceMat = new THREE.MeshStandardMaterial({ map: createFaceTexture(opts.faceType, opts.skinColor) });
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 0.9, 0.9),
-        [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]
-      );
-      head.position.y = 2.45;
-      root.add(head);
-
-      const hatSlot = new THREE.Group();
-      hatSlot.position.y = 2.9;
-      hatSlot.add(createHatMesh(opts.hatType));
-      root.add(hatSlot);
-
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]);
+      head.position.y = 2.45; root.add(head);
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.6), shirtMat);
-      body.position.y = 1.45;
-      root.add(body);
-
-      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), shirtMat);
-      leftArm.position.set(-0.75, 1.45, 0);
+      body.position.y = 1.45; root.add(body);
       const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), shirtMat);
       rightArm.position.set(0.75, 1.45, 0);
       const wand = createWandMesh(opts.wandStyle, opts.wandBodyColor, opts.wandCrystal);
-      wand.position.set(0, -0.35, 0.3);
-      wand.rotation.x = Math.PI * 0.3;
-      rightArm.add(wand);
-      root.add(leftArm, rightArm);
-
-      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), pantsMat);
-      leftLeg.position.set(-0.26, 0.45, 0);
-      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), pantsMat);
-      rightLeg.position.set(0.26, 0.45, 0);
-      root.add(leftLeg, rightLeg);
-
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.35, roughness: 0.4 });
-      const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.65 });
-      const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
-      const bootMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.82 });
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(1.03, 0.13, 0.64), darkTrimMat);
-      belt.position.set(0, 1.04, 0); root.add(belt);
-      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.19, 0.07), trimMat);
-      buckle.position.set(0, 1.05, 0.34); root.add(buckle);
-      const collar = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.25, 4), trimMat);
-      collar.position.set(0, 1.99, 0.24); collar.rotation.y = Math.PI / 4; root.add(collar);
-      const robeHem = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.64), trimMat);
-      robeHem.position.set(0, 0.94, 0); root.add(robeHem);
-      for (let i = 0; i < 3; i++) {
-        const button = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), trimMat);
-        button.position.set(0, 1.72 - i * 0.19, 0.315); root.add(button);
-      }
-      [-0.75, 0.75].forEach((x) => {
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.13, 0.43), trimMat);
-        cuff.position.set(x, 0.98, 0); root.add(cuff);
-        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.32), gloveMat);
-        hand.position.set(x, 0.82, 0.015); root.add(hand);
-      });
-      [-0.26, 0.26].forEach((x) => {
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.58), bootMat);
-        boot.position.set(x, 0.12, 0.06); root.add(boot);
-        const bootTop = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.1, 0.46), trimMat);
-        bootTop.position.set(x, 0.27, 0); root.add(bootTop);
-      });
-      [-0.48, 0.48].forEach((x) => {
-        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), trimMat);
-        shoulder.scale.set(1.25, 0.62, 1.05); shoulder.position.set(x, 1.91, 0); root.add(shoulder);
-      });
-
-      root.userData = { head, body, leftArm, rightArm, leftLeg, rightLeg, hatSlot, wand, faceMat, skinMat, shirtMat };
+      wand.position.set(0, -0.35, 0.3); wand.rotation.x = Math.PI * 0.3; rightArm.add(wand);
+      root.add(rightArm);
+      root.userData = { skinMat, shirtMat, faceMat, rightArm, wand };
       return root;
     }
 
-    // =========================================================================
-    // 7. 標題畫面 3D 預覽台與第一人稱手持魔杖
-    // =========================================================================
-    const previewStand = new THREE.Group();
-    previewStand.position.set(0.3, 0, 11.5);
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.4, 1.6, 0.45, 24),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
-    );
-    pedestal.position.y = 0.22;
-    previewStand.add(pedestal);
-    scene.add(previewStand);
-
-    const previewCharacter = createBlockyCharacter({
-      shirtColor: customization.shirtColor,
-      hatType: customization.hat,
-      skinColor: customization.skinColor,
-      faceType: customization.face,
-      wandStyle: customization.wandStyle,
-      wandBodyColor: customization.wandBodyColor,
-      wandCrystal: customization.wandCrystal,
+    const previewStand = new THREE.Group(); previewStand.position.set(0, 0, 11.5); scene.add(previewStand);
+    let previewChar = createBlockyCharacter({
+      shirtColor: customization.shirtColor, hatType: customization.hat, skinColor: customization.skinColor,
+      faceType: customization.face, wandStyle: customization.wandStyle, wandBodyColor: customization.wandBodyColor, wandCrystal: customization.wandCrystal,
     });
-    previewCharacter.position.y = 0.45;
-    previewStand.add(previewCharacter);
+    previewStand.add(previewChar);
 
-    const fpWandPivot = new THREE.Group();
-    fpWandPivot.visible = false;
-    camera.add(fpWandPivot);
-    scene.add(camera);
-
+    const fpWandPivot = new THREE.Group(); fpWandPivot.visible = false; camera.add(fpWandPivot); scene.add(camera);
     let fpWand = null;
-    let wandSwing = 0;
-
-    function rebuildAllCustomWands() {
-      const { rightArm } = previewCharacter.userData;
-      if (previewCharacter.userData.wand) {
-        rightArm.remove(previewCharacter.userData.wand);
-      }
-      const newPWand = createWandMesh(customization.wandStyle, customization.wandBodyColor, customization.wandCrystal);
-      newPWand.position.set(0, -0.35, 0.3);
-      newPWand.rotation.x = Math.PI * 0.3;
-      rightArm.add(newPWand);
-      previewCharacter.userData.wand = newPWand;
-
+    function rebuildWand() {
       if (fpWand) fpWandPivot.remove(fpWand);
       fpWand = createWandMesh(customization.wandStyle, customization.wandBodyColor, customization.wandCrystal);
-      fpWand.scale.setScalar(0.62);
-      fpWand.rotation.set(-0.28, 0.12, -0.15);
-      fpWandPivot.add(fpWand);
-    }
-    rebuildAllCustomWands();
-
-    function refreshPreviewCharacterAppearance() {
-      const ud = previewCharacter.userData;
-      ud.skinMat.color.setHex(customization.skinColor);
-      ud.shirtMat.color.setHex(customization.shirtColor);
-      if (ud.faceMat.map) ud.faceMat.map.dispose();
-      ud.faceMat.map = createFaceTexture(customization.face, customization.skinColor);
-      ud.faceMat.needsUpdate = true;
-    }
-
-    // =========================================================================
-    // 8. 魔法光束與粒子特效
-    // =========================================================================
-    const beams = [];
-    const particles = [];
-    const ambientSparkles = [];
-    let sparkleTimer = 0;
-
-    function spawnMagicBeam(fromPos, toPos, colorHex) {
-      const dist = fromPos.distanceTo(toPos);
-      const geo = new THREE.CylinderGeometry(0.08, 0.12, dist, 8);
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
-      const mesh = new THREE.Mesh(geo, mat);
-      const mid = new THREE.Vector3().addVectors(fromPos, toPos).multiplyScalar(0.5);
-      mesh.position.copy(mid);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(toPos, fromPos).normalize());
-      scene.add(mesh);
-
-      const orb = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.28, 0),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
-      orb.position.copy(fromPos);
-      scene.add(orb);
-
-      beams.push({ mesh, orb, from: fromPos.clone(), to: toPos.clone(), life: 0.28, maxLife: 0.28 });
-    }
-
-    function spawnStarExplosion(pos, colorHex, count = 18) {
-      for (let i = 0; i < count; i++) {
-        const m = new THREE.Mesh(
-          new THREE.BoxGeometry(0.22, 0.22, 0.22),
-          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0xfef08a })
-        );
-        m.position.copy(pos).add(new THREE.Vector3(0, 1.8, 0));
-        scene.add(m);
-        particles.push({
-          mesh: m,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 10, 4 + Math.random() * 6, (Math.random() - 0.5) * 10),
-          life: 0.65 + Math.random() * 0.35,
-        });
-      }
-    }
-
-    function emitWandSparkle() {
-      if (!fpWand?.userData?.gem) return;
-      const wp = new THREE.Vector3();
-      fpWand.userData.gem.getWorldPosition(wp);
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.05, 0.05, 0.05),
-        new THREE.MeshBasicMaterial({ color: customization.wandCrystal.hex, transparent: true, opacity: 0.85 })
-      );
-      m.position.copy(wp);
-      scene.add(m);
-      ambientSparkles.push({
-        mesh: m,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6),
-        life: 0.45,
+      fpWand.scale.setScalar(0.62); fpWand.position.set(0.35, -0.32, -0.75); fpWandPivot.add(fpWand);
+      previewStand.remove(previewChar);
+      previewChar = createBlockyCharacter({
+        shirtColor: customization.shirtColor, hatType: customization.hat, skinColor: customization.skinColor,
+        faceType: customization.face, wandStyle: customization.wandStyle, wandBodyColor: customization.wandBodyColor, wandCrystal: customization.wandCrystal,
       });
+      previewStand.add(previewChar);
     }
+    rebuildWand();
 
-    // =========================================================================
-    // 9. 玩家與無敵 NPC 魔王「丞悅老師」
-    // =========================================================================
-    const player = {
-      pos: new THREE.Vector3(0, 0, 14.5),
-      velY: 0,
-      onGround: true,
-      hp: UNIFIED_MAX_HP,
-      maxHp: UNIFIED_MAX_HP,
-      alive: true,
-      invuln: 0,
-    };
-
-    let enemies = [];
-    let bossNpc = null;
-
-    const BOSS_QUOTES = [
-      '哎唷！竟然算對了，算你厲害！',
-      '老師是無敵的啦～再來挑戰一題！',
-      '哼！小看你了，這題居然答對！',
-      '好痛喔～（其實一點都不痛，略略略）',
-      '數學變強了喔！但丞悅老師不會倒下！',
-      '哇！魔法好準，回家有偷練喔？',
-    ];
-
+    // 魔王丞悅老師
+    const bossMesh = createBlockyCharacter({
+      shirtColor: 0x0f172a, hatType: 'crown', skinColor: 0xfed7aa, faceType: 'fierce',
+      wandStyle: 'yew', wandBodyColor: 0x020617, wandCrystal: { hex: 0xf43f5e },
+    });
+    bossMesh.scale.setScalar(1.22); bossMesh.position.set(0, TOWER_TOP_Y + 0.2, TOWER_Z); scene.add(bossMesh);
+    const bossEl = document.createElement('div'); bossEl.className = 'nameplate'; bossEl.style.display = 'none'; labelsLayer.appendChild(bossEl);
+    const bossNpc = { id: 'boss_npc', name: '丞悅老師', mesh: bossMesh, el: bossEl, question: pickQuestion(), visibleToPlayer: false, speech: '' };
     function renderBossLabel() {
-      if (!bossNpc) return;
-      const bubbleHtml = bossNpc.speechTimer > 0
-        ? `<div class="mb-1.5 bg-white text-slate-900 border-2 border-rose-500 rounded-2xl px-3 py-1 text-xs font-black shadow-xl whitespace-nowrap">💬 ${bossNpc.speechText}</div>`
-        : '';
-      const badgeBorder = bossNpc.angryTimer > 0 ? 'border-rose-500' : 'border-amber-400';
-      bossNpc.el.innerHTML = `
-        <div class="flex flex-col items-center">
-          ${bubbleHtml}
-          <div class="q-badge bg-slate-900/92 backdrop-blur-sm border-2 ${badgeBorder} rounded-2xl px-3 py-1.5 text-center shadow-2xl min-w-[150px]">
-            <div class="flex items-center justify-between gap-2 text-[10px] font-black text-amber-300 leading-none mb-1">
-              <span>👑 魔王｜丞悅老師</span>
-              <span class="bg-rose-500 text-white px-1.5 py-0.5 rounded-full text-[9px]">無敵</span>
-            </div>
-            <div class="w-full h-2 bg-gradient-to-r from-amber-400 via-yellow-300 to-rose-400 rounded-full mb-1 border border-white/40"></div>
-            <div class="text-xs sm:text-sm font-black text-yellow-200 whitespace-nowrap">${bossNpc.question.q}</div>
-          </div>
-        </div>
-      `;
+      bossEl.innerHTML = `<div class="q-badge bg-slate-900/92 border-2 border-amber-400 rounded-2xl px-3 py-1.5 text-center text-white min-w-[140px]">
+        <div class="text-[10px] font-black text-amber-300">👑 魔王｜丞悅老師 (無敵)</div>
+        <div class="text-xs sm:text-sm font-black text-yellow-200">${bossNpc.question.q}</div>
+      </div>`;
     }
+    renderBossLabel();
 
-    function setBossFace(faceType) {
-      if (!bossNpc?.mesh?.userData?.faceMat) return;
-      const fm = bossNpc.mesh.userData.faceMat;
-      if (fm.map) fm.map.dispose();
-      fm.map = createFaceTexture(faceType, 0xfed7aa);
-      fm.needsUpdate = true;
+    // 玩家與連線
+    const myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
+    const player = { pos: new THREE.Vector3(0, 0, 14.5), velY: 0, onGround: true, hp: UNIFIED_MAX_HP, maxHp: UNIFIED_MAX_HP, alive: true, invuln: 0 };
+    const remotePlayers = new Map();
+    let fbDb = null, fbRoomRef = null, fbMyRef = null, fbShotsRef = null, fbSyncTimer = 0;
+
+    function getSortedLeaderboard() {
+      const arr = [{ id: myPlayerId, name: customization.name, score: state.score, kills: state.kills, isMe: true }];
+      remotePlayers.forEach((rp) => arr.push({ id: rp.id, name: rp.name, score: rp.score || 0, kills: rp.kills || 0, isMe: false }));
+      return arr.sort((a, b) => (b.score - a.score) || (b.kills - a.kills));
     }
-
-    function spawnBossNpc() {
-      if (bossNpc) {
-        scene.remove(bossNpc.mesh);
-        bossNpc.el.remove();
-        bossNpc = null;
-      }
-
-      const mesh = createBlockyCharacter({
-        shirtColor: 0x0f172a,
-        hatType: 'crown',
-        skinColor: 0x334155,
-        faceType: 'fierce',
-        wandStyle: 'yew',
-        wandBodyColor: 0x020617,
-        wandCrystal: { label: '深淵紅', hex: 0xf43f5e, css: '#f43f5e' },
-        pantsColor: 0x020617,
-      });
-
-      const cape = new THREE.Mesh(
-        new THREE.BoxGeometry(1.35, 2.1, 0.14),
-        new THREE.MeshStandardMaterial({ color: 0x4c1d95, emissive: 0x3b0764, emissiveIntensity: 0.35, roughness: 0.6 })
-      );
-      cape.position.set(0, 1.45, -0.46);
-      cape.rotation.x = 0.22;
-      mesh.add(cape);
-
-      [-0.82, 0.82].forEach((sx) => {
-        const pauldron = new THREE.Mesh(
-          new THREE.ConeGeometry(0.42, 0.65, 4),
-          new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.6, roughness: 0.25 })
-        );
-        pauldron.position.set(sx, 2.08, 0);
-        pauldron.rotation.z = sx > 0 ? -0.45 : 0.45;
-        mesh.add(pauldron);
-      });
-
-      [-0.45, 0.45].forEach((hx) => {
-        const horn = new THREE.Mesh(
-          new THREE.ConeGeometry(0.14, 0.72, 6),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xbe123c, emissiveIntensity: 0.4, metalness: 0.7 })
-        );
-        horn.position.set(hx, 3.22, 0.05);
-        horn.rotation.z = hx > 0 ? -0.42 : 0.42;
-        mesh.add(horn);
-      });
-
-      [-0.18, 0.18].forEach((ex) => {
-        const eyeGlow = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.08, 0.05),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e })
-        );
-        eyeGlow.position.set(ex, 2.52, 0.47);
-        mesh.add(eyeGlow);
-      });
-
-      const bossAura = new THREE.Mesh(
-        new THREE.TorusGeometry(1.3, 0.055, 8, 28),
-        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
-      );
-      bossAura.position.set(0, 1.85, -0.78);
-      mesh.add(bossAura);
-
-      mesh.scale.setScalar(1.22);
-      mesh.position.set(0, TOWER_TOP_Y + 0.26, TOWER_Z);
-      scene.add(mesh);
-
-      const el = document.createElement('div');
-      el.className = 'nameplate';
-      el.style.display = 'none';
-      el.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (state.running && bossNpc?.visibleToPlayer) {
-          setTarget('boss_npc');
-          answerInput.focus();
-        }
-      });
-      labelsLayer.appendChild(el);
-
-      bossNpc = {
-        id: 'boss_npc',
-        name: '丞悅老師',
-        mesh,
-        el,
-        bossAura,
-        baseY: TOWER_TOP_Y + 0.26,
-        question: pickQuestion(new Set()),
-        visibleToPlayer: false,
-        angryTimer: 0,
-        speechTimer: 0,
-        speechText: '',
-        bounceY: 0,
-      };
-      renderBossLabel();
+    function renderLiveLeaderboard() {
+      liveLeaderboardEl.innerHTML = getSortedLeaderboard().slice(0, 5).map((p, i) =>
+        `<div class="flex justify-between ${p.isMe ? 'text-sky-300 font-black' : 'text-slate-100'}"><span class="truncate">${i + 1}. ${p.name}</span><span>${p.score}/${p.kills}</span></div>`
+      ).join('');
     }
-
-    function renderEnemyLabel(e) {
-      const pct = Math.max(0, (e.hp / e.maxHp) * 100);
-      const barColor = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
-      e.el.innerHTML = `
-        <div class="q-badge bg-slate-900/90 backdrop-blur-sm border-2 border-white/80 rounded-2xl px-2.5 py-1.5 text-center shadow-xl min-w-[132px]">
-          <div class="flex items-center justify-between gap-2 text-[10px] font-black text-sky-200 leading-none mb-1">
-            <span>${e.name}</span>
-            <span class="tabular-nums text-white">${e.hp}/${e.maxHp}</span>
-          </div>
-          <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden mb-1 border border-white/25">
-            <div style="width:${pct}%; background:${barColor}; height:100%; transition:width 0.2s ease;"></div>
-          </div>
-          <div class="text-xs sm:text-sm font-black text-yellow-300 whitespace-nowrap">${e.question.q}</div>
-        </div>
-      `;
-    }
-
-    function setTarget(enemyId) {
-      state.targetedId = enemyId;
-      enemies.forEach((e) => {
-        e.el.classList.toggle('targeted', e.id === enemyId);
-      });
-      if (bossNpc) {
-        bossNpc.el.classList.toggle('targeted', enemyId === 'boss_npc');
-      }
-      if (enemyId === 'boss_npc' && bossNpc) {
-        targetBanner.classList.remove('hidden');
-        targetNameEl.textContent = '👑 丞悅老師 (無敵)';
-        targetQEl.textContent = bossNpc.question.q;
-        return;
-      }
-      const target = enemies.find((e) => e.id === enemyId && e.alive);
-      if (target) {
-        targetBanner.classList.remove('hidden');
-        targetNameEl.textContent = `${target.name} (${target.hp}/${target.maxHp})`;
-        targetQEl.textContent = target.question.q;
-      } else {
-        targetBanner.classList.add('hidden');
-      }
-    }
-
-    function spawnAllEnemies() {
-      enemies.forEach((e) => {
-        scene.remove(e.mesh);
-        e.el.remove();
-      });
-      enemies = [];
-      spawnBossNpc();
-    }
-
-    function upsertRemotePlayer(uid, data) {
-      if (uid === myPlayerId || !data) return;
-      let rp = remotePlayers.get(uid);
-      if (!rp) {
-        const crystalObj = WAND_CRYSTAL_COLORS.find((c) => c.hex === data.wandCrystalHex) || WAND_CRYSTAL_COLORS[0];
-        const mesh = createBlockyCharacter({
-          shirtColor: data.shirtColor ?? 0x6d28d9,
-          hatType: data.hat ?? 'wizard',
-          skinColor: data.skinColor ?? 0xfed7aa,
-          faceType: data.face ?? 'smile',
-          wandStyle: data.wandStyle ?? 'elder',
-          wandBodyColor: data.wandBodyColor ?? 0x6b4423,
-          wandCrystal: crystalObj,
-        });
-        mesh.position.set(data.x || 0, data.y || 0, data.z || 0);
-        scene.add(mesh);
-
-        const el = document.createElement('div');
-        el.className = 'nameplate';
-        el.style.display = 'none';
-        el.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (state.running && rp.visibleToPlayer && rp.alive) {
-            setTarget(uid);
-            answerInput.focus();
-          }
-        });
-        labelsLayer.appendChild(el);
-
-        const qObj = QUESTION_BANK[data.qIndex % QUESTION_BANK.length] || QUESTION_BANK[0];
-        rp = {
-          id: uid,
-          name: data.name || '同學',
-          mesh,
-          el,
-          hp: data.hp ?? UNIFIED_MAX_HP,
-          maxHp: UNIFIED_MAX_HP,
-          score: data.score ?? 0,
-          kills: data.kills ?? 0,
-          alive: (data.hp ?? UNIFIED_MAX_HP) > 0,
-          question: qObj,
-          visibleToPlayer: false,
-          targetPos: new THREE.Vector3(data.x || 0, data.y || 0, data.z || 0),
-          targetYaw: data.yaw || 0,
-          wandCrystalHex: crystalObj.hex,
-        };
-        remotePlayers.set(uid, rp);
-        renderEnemyLabel(rp);
-        renderLiveLeaderboard();
-        addKillFeed(`🧙 ${rp.name} 加入了房間 ${state.roomCode}`, 'text-emerald-300');
-      } else {
-        rp.targetPos.set(data.x || 0, data.y || 0, data.z || 0);
-        rp.targetYaw = data.yaw || 0;
-        rp.score = data.score ?? rp.score ?? 0;
-        rp.kills = data.kills ?? rp.kills ?? 0;
-        const newHp = data.hp ?? rp.hp;
-        const newQ = QUESTION_BANK[data.qIndex % QUESTION_BANK.length] || rp.question;
-        const changed = newHp !== rp.hp || newQ.q !== rp.question.q;
-        rp.hp = newHp;
-        rp.alive = newHp > 0;
-        rp.question = newQ;
-        rp.mesh.visible = rp.alive;
-        if (!rp.alive) rp.el.style.display = 'none';
-        if (changed) {
-          renderEnemyLabel(rp);
-          if (state.targetedId === uid) {
-            targetNameEl.textContent = `${rp.name} (${rp.hp}/${rp.maxHp})`;
-            targetQEl.textContent = rp.question.q;
-          }
-        }
-      }
-    }
-
-    function removeRemotePlayer(uid) {
-      const rp = remotePlayers.get(uid);
-      if (!rp) return;
-      scene.remove(rp.mesh);
-      rp.el.remove();
-      remotePlayers.delete(uid);
-      if (state.targetedId === uid) setTarget(null);
-      renderLiveLeaderboard();
-      addKillFeed(`👋 ${rp.name} 離開了房間`, 'text-slate-300');
-    }
-
-    function cleanupFirebaseRoom() {
-      if (fbShotsRef) { fbShotsRef.off(); fbShotsRef = null; }
-      if (fbRoomRef) { fbRoomRef.child('players').off(); fbRoomRef = null; }
-      if (fbMyRef) { fbMyRef.remove().catch(() => {}); fbMyRef = null; }
-      remotePlayers.forEach((_, uid) => removeRemotePlayer(uid));
-    }
-
-    function connectFirebaseRoom(roomCode, rawUrl) {
-      cleanupFirebaseRoom();
-      const dbUrl = (rawUrl || DEFAULT_FIREBASE_URL).trim();
-      if (!dbUrl || typeof firebase === 'undefined') return;
-      try {
-        if (!fbApp) {
-          fbApp = firebase.apps?.length ? firebase.app() : firebase.initializeApp({ databaseURL: dbUrl });
-        }
-        fbDb = firebase.database();
-        fbRoomRef = fbDb.ref(`rooms/${roomCode}`);
-        fbMyRef = fbRoomRef.child(`players/${myPlayerId}`);
-        fbShotsRef = fbRoomRef.child('shots');
-
-        myQuestion = pickQuestion(new Set());
-        const myQIdx = Math.max(0, QUESTION_BANK.indexOf(myQuestion));
-
-        fbMyRef.set({
-          name: customization.name,
-          skinColor: customization.skinColor,
-          face: customization.face,
-          shirtColor: customization.shirtColor,
-          hat: customization.hat,
-          wandStyle: customization.wandStyle,
-          wandBodyColor: customization.wandBodyColor,
-          wandCrystalHex: customization.wandCrystal.hex,
-          x: player.pos.x,
-          y: player.pos.y,
-          z: player.pos.z,
-          yaw: camYaw,
-          hp: player.hp,
-          score: state.score,
-          kills: state.kills,
-          qIndex: myQIdx,
-          updatedAt: firebase.database.ServerValue.TIMESTAMP,
-        });
-        fbMyRef.onDisconnect().remove();
-
-        const playersRef = fbRoomRef.child('players');
-        playersRef.on('child_added', (snap) => upsertRemotePlayer(snap.key, snap.val()));
-        playersRef.on('child_changed', (snap) => upsertRemotePlayer(snap.key, snap.val()));
-        playersRef.on('child_removed', (snap) => removeRemotePlayer(snap.key));
-
-        const joinTime = Date.now();
-        fbShotsRef.orderByChild('ts').startAt(joinTime).on('child_added', (snap) => {
-          const shot = snap.val();
-          if (!shot || shot.shooterId === myPlayerId) return;
-          const shooter = remotePlayers.get(shot.shooterId);
-          const fromPos = shooter ? shooter.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)) : new THREE.Vector3(0, 2, 0);
-          if (shot.targetId === myPlayerId) {
-            spawnMagicBeam(fromPos, player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), shot.colorHex || 0xa855f7);
-            damagePlayer({ name: shot.shooterName || '同學' });
-            myQuestion = pickQuestion(new Set([myQuestion?.q]));
-            if (fbMyRef) {
-              fbMyRef.update({ hp: player.hp, qIndex: Math.max(0, QUESTION_BANK.indexOf(myQuestion)) });
-            }
-          } else {
-            const target = remotePlayers.get(shot.targetId);
-            if (target) {
-              spawnMagicBeam(fromPos, target.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), shot.colorHex || 0xa855f7);
-              spawnStarExplosion(target.mesh.position, shot.colorHex || 0xa855f7, 14);
-            }
-          }
-        });
-        showToast(`✅ 已連線至 Firebase 房間 ${roomCode}`, 'text-emerald-300');
-      } catch (err) {
-        console.error('Firebase connect error:', err);
-        showToast('⚠️ Firebase 連線失敗，請檢查網址與規則', 'text-rose-300');
-      }
-    }
-
     function updateHud() {
       const pct = Math.max(0, (player.hp / player.maxHp) * 100);
       hudHpBar.style.width = `${pct}%`;
-      hudHpBar.className = pct > 50
-        ? 'h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200'
-        : pct > 25
-          ? 'h-full bg-gradient-to-r from-amber-300 to-yellow-500 transition-all duration-200'
-          : 'h-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-200';
       hudHpText.textContent = `${player.hp}/${player.maxHp}`;
       hudKillsEl.textContent = state.kills;
       hudScoreEl.textContent = state.score;
       renderLiveLeaderboard();
     }
 
+    // 隨機觀戰邏輯
+    function pickSpectateTarget(excludeId = null) {
+      const alive = Array.from(remotePlayers.values()).filter((rp) => rp.alive && rp.id !== excludeId);
+      if (alive.length > 0) {
+        const chosen = alive[Math.floor(Math.random() * alive.length)];
+        state.spectateTargetId = chosen.id;
+        spectatorNameEl.textContent = `同學｜${chosen.name} (${chosen.hp}/${chosen.maxHp} HP)`;
+        return;
+      }
+      state.spectateTargetId = 'boss_npc';
+      spectatorNameEl.textContent = '👑 魔王｜丞悅老師（無敵）';
+    }
+    function enterSpectatorMode() {
+      if (state.spectating || !state.running) return;
+      state.spectating = true;
+      player.alive = false;
+      resetJoystick();
+      mobileControlsEl.classList.add('hidden');
+      hudBottom.classList.add('hidden');
+      crosshairEl.classList.add('hidden');
+      fpWandPivot.visible = false;
+      targetBanner.classList.add('hidden');
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (fbMyRef) fbMyRef.update({ hp: 0, spectating: true }).catch(() => {});
+      pickSpectateTarget();
+      spectatorBanner.classList.remove('hidden');
+      showToast('💀 血量歸零！已切換為隨機觀戰，等 5 分鐘結算', 'text-amber-300');
+      addKillFeed(`👀 ${customization.name} 進入隨機觀戰`, 'text-slate-300');
+    }
+    switchSpectateBtn.addEventListener('click', () => pickSpectateTarget(state.spectateTargetId));
+
     function damagePlayer(attacker) {
-      if (!state.running || !player.alive || player.invuln > 0) return;
+      if (!state.running || state.spectating || !player.alive || player.invuln > 0) return;
       player.hp = Math.max(0, player.hp - 1);
       player.invuln = 0.9;
       SoundFX.hurt();
-      triggerHurtFlash();
-      triggerShake();
-      addKillFeed(`⚠️ ${attacker.name} 攻擊了你（-1 HP）`, 'text-rose-300');
+      damageFlash.style.opacity = '1';
+      setTimeout(() => { damageFlash.style.opacity = '0'; }, 180);
       updateHud();
-      if (player.hp <= 0) {
-        player.alive = false;
-        endGame('eliminated');
-      }
+      if (player.hp <= 0) enterSpectatorMode();
     }
 
-    // =========================================================================
-    // 10. 判題、揮動魔法棒施法邏輯
-    // =========================================================================
-    function handleAnswerSubmit(e) {
+    // 施法判題
+    const beams = [];
+    function spawnBeam(from, to, colorHex) {
+      const dist = from.distanceTo(to);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, dist, 8), new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 }));
+      mesh.position.copy(from).add(to).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+      scene.add(mesh);
+      beams.push({ mesh, life: 0.25 });
+    }
+    answerForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (!state.running || !player.alive) return;
-      const raw = answerInput.value.trim();
-      if (!raw) return;
-
-      const userVal = parseAnswerValue(raw);
-      if (!Number.isFinite(userVal)) {
-        SoundFX.wrong();
-        showToast('請輸入數字或分數（例如 4.2 或 3/4）', 'text-amber-300');
-        return;
-      }
-
-      const visibleAlive = enemies.filter((en) => en.alive && en.visibleToPlayer);
-      const visibleRemote = Array.from(remotePlayers.values()).filter((rp) => rp.alive && rp.visibleToPlayer);
-      const bossVisible = Boolean(bossNpc && bossNpc.visibleToPlayer);
-      if (visibleAlive.length === 0 && visibleRemote.length === 0 && !bossVisible) {
-        SoundFX.wrong();
-        showToast('目前看不到「丞悅老師」或其他同學，請繞過掩體！', 'text-sky-300');
-        return;
-      }
-
+      if (!state.running || state.spectating || !player.alive) return;
+      const val = parseAns(answerInput.value);
+      if (!Number.isFinite(val)) return;
       state.totalAttempts += 1;
-
-      if (bossVisible && isAnswerMatch(userVal, bossNpc.question.ans)) {
+      const eye = camera.position.clone();
+      if (bossNpc.visibleToPlayer && Math.abs(val - bossNpc.question.ans) < 0.015) {
         SoundFX.castSpell();
-        wandSwing = 1.0;
-        if (fpWand?.userData?.gemMat) {
-          fpWand.userData.gemMat.emissiveIntensity = 3.2;
-          setTimeout(() => {
-            if (fpWand?.userData?.gemMat) fpWand.userData.gemMat.emissiveIntensity = 1.15;
-          }, 160);
-        }
-
-        const tipWorldPos = new THREE.Vector3();
-        fpWand.userData.gem.getWorldPosition(tipWorldPos);
-        spawnMagicBeam(tipWorldPos, bossNpc.mesh.position, customization.wandCrystal.hex);
-        spawnStarExplosion(bossNpc.mesh.position, 0xf43f5e, 24);
-        triggerShake();
-
-        const pVec = bossNpc.mesh.position.clone().add(new THREE.Vector3(0, 4.8, 0));
-        pVec.project(camera);
-        if (pVec.z < 1) {
-          const sx = pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2);
-          const sy = -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2);
-          spawnDamagePopup(sx, sy, '無敵!');
-        }
-
-        bossNpc.angryTimer = 2.6;
-        bossNpc.speechTimer = 3.0;
-        bossNpc.bounceY = 0.65;
-        bossNpc.speechText = BOSS_QUOTES[Math.floor(Math.random() * BOSS_QUOTES.length)];
-        setBossFace('fierce');
-
-        const used = new Set([bossNpc.question.q]);
-        bossNpc.question = pickQuestion(used);
-        renderBossLabel();
-        if (state.targetedId === 'boss_npc') {
-          targetQEl.textContent = bossNpc.question.q;
-        }
-
-        state.correctCount += 1;
-        state.score += 100;
-        answerInput.value = '';
-        SoundFX.hit();
-        addKillFeed(`👑 丞悅老師：「${bossNpc.speechText}」`, 'text-rose-300');
-        updateHud();
-        return;
+        spawnBeam(eye, bossMesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), customization.wandCrystal.hex);
+        bossNpc.question = pickQuestion(); renderBossLabel();
+        state.correctCount += 1; state.score += 100; answerInput.value = ''; updateHud(); return;
       }
-
-      let remoteTarget = null;
-      const lockedRemote = visibleRemote.find((rp) => rp.id === state.targetedId);
-      if (lockedRemote && isAnswerMatch(userVal, lockedRemote.question.ans)) {
-        remoteTarget = lockedRemote;
-      } else {
-        remoteTarget = visibleRemote.find((rp) => isAnswerMatch(userVal, rp.question.ans)) || null;
-      }
-
-      if (remoteTarget) {
+      const target = Array.from(remotePlayers.values()).find((rp) => rp.alive && rp.visibleToPlayer && Math.abs(val - rp.question.ans) < 0.015);
+      if (target) {
         SoundFX.castSpell();
-        wandSwing = 1.0;
-        const tipWorldPos = new THREE.Vector3();
-        fpWand.userData.gem.getWorldPosition(tipWorldPos);
-        spawnMagicBeam(tipWorldPos, remoteTarget.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), customization.wandCrystal.hex);
-        spawnStarExplosion(remoteTarget.mesh.position, customization.wandCrystal.hex, 20);
-        triggerShake();
-
-        const pVec = remoteTarget.mesh.position.clone().add(new THREE.Vector3(0, 2.8, 0));
-        pVec.project(camera);
-        if (pVec.z < 1) {
-          spawnDamagePopup(
-            pVec.x * (window.innerWidth / 2) + (window.innerWidth / 2),
-            -pVec.y * (window.innerHeight / 2) + (window.innerHeight / 2),
-            '-1'
-          );
-        }
-
-        const nextHp = Math.max(0, remoteTarget.hp - 1);
-        const used = new Set([remoteTarget.question.q]);
-        const nextQ = pickQuestion(used);
-        const nextQIdx = Math.max(0, QUESTION_BANK.indexOf(nextQ));
-
+        spawnBeam(eye, target.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), customization.wandCrystal.hex);
+        const nextHp = Math.max(0, target.hp - 1);
         if (fbRoomRef && fbShotsRef) {
-          fbShotsRef.push({
-            shooterId: myPlayerId,
-            shooterName: customization.name,
-            targetId: remoteTarget.id,
-            colorHex: customization.wandCrystal.hex,
-            ts: Date.now(),
-          });
-          fbRoomRef.child(`players/${remoteTarget.id}`).update({ hp: nextHp, qIndex: nextQIdx });
+          fbShotsRef.push({ shooterId: myPlayerId, shooterName: customization.name, targetId: target.id, colorHex: customization.wandCrystal.hex, ts: Date.now() });
+          fbRoomRef.child(`players/${target.id}`).update({ hp: nextHp, qIndex: Math.floor(Math.random() * QUESTION_BANK.length) });
         }
-
-        state.correctCount += 1;
-        state.score += 100;
-        answerInput.value = '';
-        if (nextHp <= 0) {
-          state.kills += 1;
-          state.score += 200;
-          SoundFX.ko();
-          addKillFeed(`✨ ${customization.name} 淘汰了 ${remoteTarget.name}！`, 'text-yellow-300');
-          if (state.targetedId === remoteTarget.id) setTarget(null);
-        } else {
-          SoundFX.hit();
-          addKillFeed(`🪄 命中 ${remoteTarget.name}（-1，剩 ${nextHp}/10 血）`, 'text-sky-300');
-        }
-        updateHud();
-        return;
+        state.correctCount += 1; state.score += 100;
+        if (nextHp <= 0) { state.kills += 1; state.score += 200; SoundFX.ko(); }
+        answerInput.value = ''; updateHud(); return;
       }
-
       SoundFX.wrong();
-      const ref = visibleAlive[0] || bossNpc;
-      if (ref) {
-        state.wrongLog.push({
-          q: ref.question.q,
-          yours: raw,
-          correct: ref.question.disp,
-        });
-      }
-      showToast('❌ 答錯囉！再檢查一下小數或分數', 'text-rose-300');
-    }
-
-    answerForm.addEventListener('submit', handleAnswerSubmit);
+      state.wrongLog.push({ q: bossNpc.question.q, yours: answerInput.value, correct: bossNpc.question.disp });
+      showToast('❌ 答錯囉！', 'text-rose-300');
+    });
     document.getElementById('answer-keypad').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-key]');
-      if (!btn) return;
-      const key = btn.dataset.key;
-      if (key === 'enter') {
-        answerForm.requestSubmit();
-        return;
-      }
-      if (key === 'clear') {
-        answerInput.value = '';
-        return;
-      }
-      if (key === 'backspace') {
-        answerInput.value = answerInput.value.slice(0, -1);
-        return;
-      }
-      answerInput.value += key;
+      const k = e.target.closest('button[data-key]')?.dataset.key;
+      if (!k) return;
+      if (k === 'enter') answerForm.requestSubmit();
+      else if (k === 'clear') answerInput.value = '';
+      else if (k === 'backspace') answerInput.value = answerInput.value.slice(0, -1);
+      else answerInput.value += k;
     });
 
-    // =========================================================================
-    // 11. 雙指多點觸控視角鎖定 + Iframe 安全雙軌滑鼠轉向 + 鍵盤操作
-    // =========================================================================
+    // 浮動搖桿＋右半邊視角
     const keys = {};
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        answerInput.value = '';
-        setTarget(null);
-        return;
-      }
-      if (e.key === 'Enter' && document.activeElement !== answerInput && state.running) {
-        e.preventDefault();
-        if (document.pointerLockElement) document.exitPointerLock();
-        answerInput.focus();
-        return;
-      }
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.key === ' ' && player.onGround && state.running) {
-        player.velY = 8.4;
-        player.onGround = false;
-      }
-      keys[e.key.toLowerCase()] = true;
-    });
-    window.addEventListener('keyup', (e) => {
-      keys[e.key.toLowerCase()] = false;
-    });
-
-    let camYaw = 0;
-    let camPitch = 0;
-    let isDragging = false;
-    let lookPointerId = null;
-    let lastMouseX = 0;
-    let lastMouseY = 0;
-
+    let camYaw = 0, camPitch = 0, lookPointerId = null, isDragging = false, lastX = 0, lastY = 0;
+    let joyActive = false, joyPointerId = null, joyX = 0, joyY = 0, joyVecX = 0, joyVecY = 0;
     let previewAutoRotate = true;
-    let isDraggingPreview = false;
-    let previewDragStartX = 0;
-    let previewPointerId = null;
-    const previewAutoRotateBtn = document.getElementById('preview-auto-rotate-btn');
-
-    function releaseLookPointer(e) {
-      if (e && e.pointerId === lookPointerId) {
-        isDragging = false;
-        lookPointerId = null;
-      }
-      if (e && e.pointerId === previewPointerId) {
-        isDraggingPreview = false;
-        previewPointerId = null;
-      }
-    }
-
-    function resetAllTouchPointers() {
-      isDragging = false;
-      lookPointerId = null;
-      isDraggingPreview = false;
-      previewPointerId = null;
-      resetJoystick();
-    }
-
-    previewAutoRotateBtn.addEventListener('click', () => {
-      previewAutoRotate = !previewAutoRotate;
-      previewAutoRotateBtn.textContent = previewAutoRotate ? '🔄 自動旋轉：開' : '⏸️ 自動旋轉：關';
-    });
-
-    lookModeBtn.addEventListener('click', () => {
-      if (state.lookMode === 'drag') {
-        state.lookMode = 'lock';
-        lookModeBtn.textContent = '🎯 鎖定模式';
-        try {
-          if (renderer.domElement.requestPointerLock) {
-            const p = renderer.domElement.requestPointerLock();
-            if (p && p.catch) {
-              p.catch(() => {
-                state.lookMode = 'drag';
-                lookModeBtn.textContent = '🖱️ 拖曳模式';
-                showToast('此環境不支援滑鼠鎖定，已維持拖曳模式', 'text-sky-200');
-              });
-            }
-          }
-        } catch (_) {
-          state.lookMode = 'drag';
-          lookModeBtn.textContent = '🖱️ 拖曳模式';
-        }
-      } else {
-        state.lookMode = 'drag';
-        lookModeBtn.textContent = '🖱️ 拖曳模式';
-        if (document.pointerLockElement) document.exitPointerLock();
-      }
-    });
-
-    document.addEventListener('pointerlockerror', () => {
-      state.lookMode = 'drag';
-      lookModeBtn.textContent = '🖱️ 拖曳模式';
-    });
-
-    canvasMount.addEventListener('pointerdown', (e) => {
-      if (!state.running) {
-        if (previewPointerId !== null) return;
-        isDraggingPreview = true;
-        previewPointerId = e.pointerId;
-        previewDragStartX = e.clientX;
-        canvasMount.setPointerCapture?.(e.pointerId);
-        return;
-      }
-      // 雙指多點觸控保護：若已有正在轉向的手指，或點到搖桿／跳躍／作答區，絕不搶走視角控制權
-      if (lookPointerId !== null) return;
-      if (e.target.closest('#joy-base, #mobile-jump-btn, #hud-bottom, #hud-left, #hud-right')) return;
-
-      isDragging = true;
-      lookPointerId = e.pointerId;
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
-      canvasMount.setPointerCapture?.(e.pointerId);
-
-      if (state.lookMode === 'lock' && !document.pointerLockElement && renderer.domElement.requestPointerLock) {
-        try { renderer.domElement.requestPointerLock(); } catch (_) {}
-      }
-    });
-
-    canvasMount.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    window.addEventListener('pointermove', (e) => {
-      if (!state.running) {
-        if (isDraggingPreview && e.pointerId === previewPointerId && previewCharacter) {
-          const dx = e.clientX - previewDragStartX;
-          previewDragStartX = e.clientX;
-          previewCharacter.rotation.y += dx * 0.012;
-        }
-        return;
-      }
-      if (document.activeElement === answerInput) return;
-      if (document.pointerLockElement === renderer.domElement) {
-        camYaw -= e.movementX * 0.0028;
-        camPitch = Math.max(-1.05, Math.min(1.05, camPitch - e.movementY * 0.0024));
-      } else if (isDragging && e.pointerId === lookPointerId) {
-        const dx = e.clientX - lastMouseX;
-        const dy = e.clientY - lastMouseY;
-        lastMouseX = e.clientX;
-        lastMouseY = e.clientY;
-        camYaw -= dx * 0.0062;
-        camPitch = Math.max(-1.05, Math.min(1.05, camPitch - dy * 0.0052));
-      }
-    });
-
-    window.addEventListener('pointerup', releaseLookPointer);
-    window.addEventListener('pointercancel', releaseLookPointer);
-
-    answerInput.addEventListener('focus', () => {
-      isDragging = false;
-      lookPointerId = null;
-      if (document.pointerLockElement) document.exitPointerLock();
-    });
-
-    let joyActive = false;
-    let joyPointerId = null;
-    let joyVecX = 0;
-    let joyVecY = 0;
-    const JOY_MAX_R = 36;
-
-    function updateJoystick(clientX, clientY) {
-      const rect = joyBaseEl.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      if (dist > JOY_MAX_R) {
-        dx = (dx / dist) * JOY_MAX_R;
-        dy = (dy / dist) * JOY_MAX_R;
-      }
-      joyKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
-      joyVecX = dx / JOY_MAX_R;
-      joyVecY = dy / JOY_MAX_R;
-    }
+    const JOY_MAX_R = 40;
 
     function resetJoystick() {
-      joyActive = false;
-      joyPointerId = null;
-      joyVecX = 0;
-      joyVecY = 0;
-      joyKnobEl.style.transform = 'translate(0px, 0px)';
+      joyActive = false; joyPointerId = null; joyVecX = joyVecY = 0;
+      joyBaseEl.style.display = 'none'; joyKnobEl.style.transform = 'translate(0,0)';
     }
-
-    joyBaseEl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (joyActive) return;
-      joyActive = true;
-      joyPointerId = e.pointerId;
-      joyBaseEl.setPointerCapture?.(e.pointerId);
-      updateJoystick(e.clientX, e.clientY);
+    canvasMount.addEventListener('pointerdown', (e) => {
+      if (!state.running) { isDragging = true; lookPointerId = e.pointerId; lastX = e.clientX; return; }
+      if (state.spectating) { isDragging = true; lookPointerId = e.pointerId; lastX = e.clientX; lastY = e.clientY; return; }
+      if (e.target.closest('#mobile-jump-btn, #hud-bottom, #hud-left, #hud-right, #spectator-banner')) return;
+      if (e.clientX < window.innerWidth * 0.5) {
+        if (joyActive) return;
+        joyActive = true; joyPointerId = e.pointerId; joyX = e.clientX; joyY = e.clientY;
+        joyBaseEl.style.left = `${joyX}px`; joyBaseEl.style.top = `${joyY}px`; joyBaseEl.style.display = 'block';
+        canvasMount.setPointerCapture?.(e.pointerId);
+      } else {
+        if (lookPointerId !== null) return;
+        isDragging = true; lookPointerId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+        canvasMount.setPointerCapture?.(e.pointerId);
+      }
     });
-    joyBaseEl.addEventListener('pointermove', (e) => {
-      if (!joyActive || e.pointerId !== joyPointerId) return;
-      e.stopPropagation();
-      updateJoystick(e.clientX, e.clientY);
+    window.addEventListener('pointermove', (e) => {
+      if (!state.running) {
+        if (isDragging && e.pointerId === lookPointerId) { previewChar.rotation.y += (e.clientX - lastX) * 0.012; lastX = e.clientX; }
+        return;
+      }
+      if (joyActive && e.pointerId === joyPointerId) {
+        let dx = e.clientX - joyX, dy = e.clientY - joyY;
+        const d = Math.hypot(dx, dy);
+        if (d > JOY_MAX_R) { dx = (dx / d) * JOY_MAX_R; dy = (dy / d) * JOY_MAX_R; }
+        joyKnobEl.style.transform = `translate(${dx}px,${dy}px)`;
+        joyVecX = dx / JOY_MAX_R; joyVecY = dy / JOY_MAX_R;
+      }
+      if (isDragging && e.pointerId === lookPointerId) {
+        camYaw -= (e.clientX - lastX) * 0.0062;
+        camPitch = Math.max(-1.05, Math.min(1.05, camPitch - (e.clientY - lastY) * 0.0052));
+        lastX = e.clientX; lastY = e.clientY;
+      }
     });
-    joyBaseEl.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointerup', (e) => {
       if (e.pointerId === joyPointerId) resetJoystick();
+      if (e.pointerId === lookPointerId) { isDragging = false; lookPointerId = null; }
     });
-    joyBaseEl.addEventListener('pointercancel', (e) => {
-      if (e.pointerId === joyPointerId) resetJoystick();
-    });
-
     mobileJumpBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      e.preventDefault();
-      if (player.onGround && state.running) {
-        player.velY = 8.4;
-        player.onGround = false;
-      }
+      if (player.onGround && state.running && !state.spectating) { player.velY = 8.4; player.onGround = false; }
     });
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === answerInput) return;
+      if (e.key === ' ' && player.onGround && state.running && !state.spectating) { player.velY = 8.4; player.onGround = false; }
+      keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-    // =========================================================================
-    // 12. 初始化角色與魔法棒自訂義 UI 事件
-    // =========================================================================
-    function buildSwatches(containerId, list, onSelect) {
-      const el = document.getElementById(containerId);
-      list.forEach((c, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.title = c.label;
-        btn.className = `swatch-btn w-6 h-6 rounded-full border-2 border-slate-300 transition ${idx === 0 ? 'active' : ''}`;
-        btn.style.background = c.css;
-        btn.addEventListener('click', () => {
-          el.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          onSelect(c);
-        });
-        el.appendChild(btn);
+    // 自訂義按鈕產生器
+    function fillSwatches(id, items, getter, setter) {
+      const box = document.getElementById(id);
+      items.forEach((it, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = `swatch-btn w-6 h-6 rounded-full border-2 border-slate-300 ${i === 0 ? 'active' : ''}`;
+        b.style.background = it.css;
+        b.onclick = () => {
+          box.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active'); setter(it); rebuildWand();
+        };
+        box.appendChild(b);
+      });
+    }
+    function fillChips(id, items, setter) {
+      const box = document.getElementById(id);
+      items.forEach((it, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = `chip-btn text-[11px] font-black px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 ${i === 0 ? 'active' : ''}`;
+        b.textContent = it.label;
+        b.onclick = () => {
+          box.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active'); setter(it); rebuildWand();
+        };
+        box.appendChild(b);
+      });
+    }
+    fillSwatches('skin-swatches', SKIN_COLORS, () => customization.skinColor, (c) => customization.skinColor = c.hex);
+    fillSwatches('shirt-swatches', SHIRT_COLORS, () => customization.shirtColor, (c) => customization.shirtColor = c.hex);
+    fillSwatches('wand-body-swatches', WAND_BODY_COLORS, () => customization.wandBodyColor, (c) => customization.wandBodyColor = c.hex);
+    fillChips('face-options', FACE_OPTIONS, (c) => customization.face = c.id);
+    fillChips('hat-options', HAT_OPTIONS, (c) => customization.hat = c.id);
+    fillChips('wand-style-options', WAND_STYLES, (c) => customization.wandStyle = c.id);
+    fillChips('wand-swatches', WAND_CRYSTAL_COLORS, (c) => customization.wandCrystal = c);
+
+    document.getElementById('preview-auto-rotate-btn').onclick = (e) => {
+      previewAutoRotate = !previewAutoRotate;
+      e.target.textContent = previewAutoRotate ? '🔄 自動旋轉：開' : '⏸️ 自動旋轉：關';
+    };
+    document.getElementById('sound-btn').onclick = (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊 音效開' : '🔇 音效關';
+    };
+
+    // Firebase 連線
+    function connectFirebase(roomCode, dbUrl) {
+      if (fbShotsRef) fbShotsRef.off();
+      if (fbRoomRef) fbRoomRef.child('players').off();
+      if (typeof firebase === 'undefined' || !dbUrl) return;
+      if (!firebase.apps.length) firebase.initializeApp({ databaseURL: dbUrl });
+      fbDb = firebase.database();
+      fbRoomRef = fbDb.ref(`rooms/${roomCode}`);
+      fbMyRef = fbRoomRef.child(`players/${myPlayerId}`);
+      fbShotsRef = fbRoomRef.child('shots');
+      fbMyRef.set({
+        name: customization.name, shirtColor: customization.shirtColor, hat: customization.hat,
+        wandCrystalHex: customization.wandCrystal.hex, x: player.pos.x, y: 0, z: player.pos.z,
+        yaw: camYaw, hp: player.hp, score: state.score, kills: state.kills, qIndex: 0, spectating: false,
+      });
+      fbMyRef.onDisconnect().remove();
+      const pRef = fbRoomRef.child('players');
+      const syncRemote = (snap) => {
+        const uid = snap.key, d = snap.val();
+        if (!d || uid === myPlayerId) return;
+        let rp = remotePlayers.get(uid);
+        if (!rp) {
+          const mesh = createBlockyCharacter({
+            shirtColor: d.shirtColor || 0x6d28d9, hatType: d.hat || 'wizard', skinColor: 0xfed7aa, faceType: 'smile',
+            wandStyle: 'elder', wandBodyColor: 0x6b4423, wandCrystal: { hex: d.wandCrystalHex || 0xa855f7 },
+          });
+          scene.add(mesh);
+          const el = document.createElement('div'); el.className = 'nameplate'; labelsLayer.appendChild(el);
+          rp = { id: uid, name: d.name || '同學', mesh, el, hp: UNIFIED_MAX_HP, maxHp: UNIFIED_MAX_HP, alive: true, score: 0, kills: 0, targetYaw: 0, question: QUESTION_BANK[0], visibleToPlayer: false };
+          remotePlayers.set(uid, rp);
+        }
+        rp.mesh.position.set(d.x || 0, d.y || 0, d.z || 0);
+        rp.targetYaw = d.yaw || 0; rp.hp = d.hp ?? UNIFIED_MAX_HP; rp.alive = rp.hp > 0 && !d.spectating;
+        rp.score = d.score || 0; rp.kills = d.kills || 0;
+        rp.question = QUESTION_BANK[(d.qIndex || 0) % QUESTION_BANK.length];
+        rp.mesh.visible = rp.alive;
+        if (state.spectating && state.spectateTargetId === uid && !rp.alive) pickSpectateTarget(uid);
+        renderLiveLeaderboard();
+      };
+      pRef.on('child_added', syncRemote);
+      pRef.on('child_changed', syncRemote);
+      pRef.on('child_removed', (snap) => {
+        const rp = remotePlayers.get(snap.key);
+        if (rp) { scene.remove(rp.mesh); rp.el.remove(); remotePlayers.delete(snap.key); }
+      });
+      fbShotsRef.orderByChild('ts').startAt(Date.now()).on('child_added', (snap) => {
+        const s = snap.val();
+        if (!s || s.shooterId === myPlayerId) return;
+        const shooter = remotePlayers.get(s.shooterId);
+        const from = shooter ? shooter.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)) : new THREE.Vector3(0, 2, 0);
+        if (s.targetId === myPlayerId) {
+          spawnBeam(from, player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), s.colorHex || 0xa855f7);
+          damagePlayer({ name: s.shooterName || '同學' });
+        }
       });
     }
 
-    buildSwatches('skin-swatches', SKIN_COLORS, (c) => {
-      customization.skinColor = c.hex;
-      refreshPreviewCharacterAppearance();
-    });
-
-    const faceOptionsEl = document.getElementById('face-options');
-    FACE_OPTIONS.forEach((f, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = f.label;
-      btn.className = `chip-btn text-xs font-black py-1.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
-      btn.addEventListener('click', () => {
-        customization.face = f.id;
-        refreshPreviewCharacterAppearance();
-        faceOptionsEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-      faceOptionsEl.appendChild(btn);
-    });
-
-    buildSwatches('shirt-swatches', SHIRT_COLORS, (c) => {
-      customization.shirtColor = c.hex;
-      refreshPreviewCharacterAppearance();
-    });
-
-    const hatOptionsEl = document.getElementById('hat-options');
-    HAT_OPTIONS.forEach((h) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = h.label;
-      const isDefault = h.id === customization.hat;
-      btn.className = `chip-btn text-[10px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${isDefault ? 'active' : ''}`;
-      btn.addEventListener('click', () => {
-        customization.hat = h.id;
-        const slot = previewCharacter.userData.hatSlot;
-        while (slot.children.length > 0) slot.remove(slot.children[0]);
-        slot.add(createHatMesh(h.id));
-        hatOptionsEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-      hatOptionsEl.appendChild(btn);
-    });
-
-    const wandStyleEl = document.getElementById('wand-style-options');
-    WAND_STYLES.forEach((st, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = st.label;
-      btn.className = `chip-btn text-xs font-black py-1.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
-      btn.addEventListener('click', () => {
-        customization.wandStyle = st.id;
-        rebuildAllCustomWands();
-        wandStyleEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-      wandStyleEl.appendChild(btn);
-    });
-
-    buildSwatches('wand-body-swatches', WAND_BODY_COLORS, (c) => {
-      customization.wandBodyColor = c.hex;
-      rebuildAllCustomWands();
-    });
-
-    const wandCrystalEl = document.getElementById('wand-swatches');
-    WAND_CRYSTAL_COLORS.forEach((w, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chip-btn flex items-center justify-center gap-1 text-[11px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${idx === 0 ? 'active' : ''}`;
-      btn.innerHTML = `<span class="w-3 h-3 rounded-full inline-block border border-white/80" style="background:${w.css}"></span><span>${w.label}</span>`;
-      btn.addEventListener('click', () => {
-        customization.wandCrystal = w;
-        rebuildAllCustomWands();
-        wandCrystalEl.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-      wandCrystalEl.appendChild(btn);
-    });
-
-    document.getElementById('sound-btn').addEventListener('click', (e) => {
-      soundEnabled = !soundEnabled;
-      e.currentTarget.textContent = soundEnabled ? '🔊 音效開' : '🔇 音效關';
-    });
-
-    // =========================================================================
-    // 13. 開始 / 結算（含排行榜） / 重置
-    // =========================================================================
-    function startGame() {
-      resetAllTouchPointers();
-      const nameVal = document.getElementById('player-name-input').value.trim();
-      customization.name = nameVal || '小法師';
-      state.roomCode = document.getElementById('room-code-input').value.trim() || '5012';
-      state.useBroadcast = document.getElementById('bc-toggle').checked;
-
-      if (bc) { bc.close(); bc = null; }
-      if (state.useBroadcast && typeof BroadcastChannel !== 'undefined') {
-        bc = new BroadcastChannel('math-arena-' + state.roomCode);
-        bc.onmessage = (ev) => {
-          if (ev.data?.type === 'cast' && state.running) {
-            addKillFeed(`📡 [房${ev.data.room}] ${ev.data.shooter} 命中 ${ev.data.target}（剩 ${ev.data.hp} HP）`, 'text-emerald-300');
-          }
-        };
-      }
-
-      state.running = true;
-      state.timeLeft = MATCH_DURATION_SEC;
-      state.score = 0;
-      state.kills = 0;
-      state.correctCount = 0;
-      state.totalAttempts = 0;
-      state.wrongLog = [];
-      state.targetedId = null;
-      updateTimerUI();
-
+    function startMatch() {
+      customization.name = (document.getElementById('player-name-input').value || '小法師').trim().slice(0, 10);
+      state.roomCode = (document.getElementById('room-code-input').value || '5012').trim();
+      state.running = true; state.spectating = false; state.spectateTargetId = null;
+      state.timeLeft = MATCH_DURATION_SEC; state.score = 0; state.kills = 0; state.correctCount = 0; state.totalAttempts = 0; state.wrongLog = [];
+      player.pos.set(0, 0, 14.5); player.velY = 0; player.onGround = true; player.hp = UNIFIED_MAX_HP; player.alive = true; player.invuln = 0;
       previewStand.visible = false;
-      targetBanner.classList.add('hidden');
-      crosshairEl.classList.remove('hidden');
-      topHintEl.classList.remove('hidden');
-      hudLeftEl.classList.remove('hidden');
-      hudRightEl.classList.remove('hidden');
-      hudBottom.classList.remove('hidden');
-      mobileControlsEl.classList.remove('hidden');
-      killFeed.innerHTML = '';
-      addKillFeed(`🏠 房間 ${state.roomCode}｜每場 5 分鐘開打！`, 'text-sky-300');
-
-      player.hp = UNIFIED_MAX_HP;
-      player.maxHp = UNIFIED_MAX_HP;
-      player.alive = true;
-      player.invuln = 0;
-      player.pos.set(0, 0, 14.5);
-      player.velY = 0;
-      player.onGround = true;
-      camYaw = 0;
-      camPitch = 0;
-
-      rebuildAllCustomWands();
-      spawnAllEnemies();
-
-      const fbUrlVal = document.getElementById('firebase-url-input').value.trim();
-      connectFirebaseRoom(state.roomCode, fbUrlVal);
-
       document.getElementById('start-overlay').classList.add('hidden');
       document.getElementById('end-overlay').classList.add('hidden');
-      answerInput.value = '';
+      spectatorBanner.classList.add('hidden');
+      topHintEl.classList.remove('hidden'); hudLeftEl.classList.remove('hidden'); hudRightEl.classList.remove('hidden');
+      hudBottom.classList.remove('hidden'); mobileControlsEl.classList.remove('hidden'); crosshairEl.classList.remove('hidden');
+      fpWandPivot.visible = true;
       updateHud();
+      connectFirebase(state.roomCode, document.getElementById('firebase-url-input').value);
     }
 
-    function returnToTitle() {
-      state.running = false;
-      resetAllTouchPointers();
-      cleanupFirebaseRoom();
-      previewStand.visible = true;
-      crosshairEl.classList.add('hidden');
-      topHintEl.classList.add('hidden');
-      hudLeftEl.classList.add('hidden');
-      hudRightEl.classList.add('hidden');
-      hudBottom.classList.add('hidden');
-      mobileControlsEl.classList.add('hidden');
-      targetBanner.classList.add('hidden');
-      if (document.pointerLockElement) document.exitPointerLock();
-      enemies.forEach((e) => { e.el.style.display = 'none'; });
-      if (bossNpc) bossNpc.el.style.display = 'none';
+    function endGame() {
+      state.running = false; state.spectating = false; state.spectateTargetId = null;
+      resetJoystick();
+      spectatorBanner.classList.add('hidden'); topHintEl.classList.add('hidden'); hudLeftEl.classList.add('hidden');
+      hudRightEl.classList.add('hidden'); hudBottom.classList.add('hidden'); mobileControlsEl.classList.add('hidden');
+      crosshairEl.classList.add('hidden'); fpWandPivot.visible = false;
+      document.getElementById('end-overlay').classList.remove('hidden');
+      document.getElementById('end-summary').textContent = `得分 ${state.score}｜擊殺 ${state.kills}｜答對 ${state.correctCount}/${state.totalAttempts}`;
+      document.getElementById('end-leaderboard').innerHTML = getSortedLeaderboard().map((p, i) => `<div>${i + 1}. ${p.name} — ${p.score} 分（${p.kills} 殺）</div>`).join('');
+      document.getElementById('wrong-list').innerHTML = state.wrongLog.length
+        ? state.wrongLog.map((w) => `<div>${w.q} 你填：${w.yours}｜正解：${w.correct}</div>`).join('')
+        : '<div>太棒了，沒有錯題！</div>';
+    }
+
+    document.getElementById('start-btn').onclick = startMatch;
+    document.getElementById('restart-btn').onclick = startMatch;
+    document.getElementById('customize-btn').onclick = () => {
       document.getElementById('end-overlay').classList.add('hidden');
       document.getElementById('start-overlay').classList.remove('hidden');
+      previewStand.visible = true;
+    };
+
+    // 主迴圈
+    let lastTime = performance.now();
+    function projectLabel(el, worldPos, visible) {
+      if (!visible) { el.style.display = 'none'; return; }
+      const v = worldPos.clone().project(camera);
+      if (v.z >= 1) { el.style.display = 'none'; return; }
+      el.style.display = 'block';
+      el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+      el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
     }
 
-    function endGame(reason) {
-      state.running = false;
-      resetAllTouchPointers();
-      crosshairEl.classList.add('hidden');
-      topHintEl.classList.add('hidden');
-      hudBottom.classList.add('hidden');
-      mobileControlsEl.classList.add('hidden');
-      targetBanner.classList.add('hidden');
-      if (document.pointerLockElement) document.exitPointerLock();
-      SoundFX.victory();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
 
-      const board = getSortedLeaderboard();
-      const myRank = board.findIndex((p) => p.isMe) + 1;
-      const acc = state.totalAttempts > 0 ? Math.round((state.correctCount / state.totalAttempts) * 100) : 100;
-
-      document.getElementById('end-badge').textContent = reason === 'timeout' ? (myRank === 1 ? '🏆' : '⏱️') : '💥';
-      document.getElementById('end-title').textContent = reason === 'timeout'
-        ? `時間到！你是第 ${myRank} 名`
-        : 'HP 歸零，被淘汰了！';
-      document.getElementById('end-summary').textContent =
-        `總分 ${state.score} 分 · 淘汰 ${state.kills} 人 · 正確率 ${acc}% (${state.correctCount}/${state.totalAttempts})`;
-
-      const endLb = document.getElementById('end-leaderboard');
-      endLb.innerHTML = '';
-      board.forEach((p, idx) => {
-        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
-        const row = document.createElement('div');
-        row.className = `rounded-xl px-3 py-1.5 flex items-center justify-between border ${p.isMe ? 'bg-sky-100 border-sky-400 text-sky-900' : 'bg-white border-amber-200'}`;
-        row.innerHTML = `<span>${medal} ${p.name}${p.isMe ? '（你）' : ''}</span><span class="tabular-nums">${p.score} 分 · ${p.kills} 淘汰</span>`;
-        endLb.appendChild(row);
-      });
-
-      const wrongList = document.getElementById('wrong-list');
-      wrongList.innerHTML = '';
-      if (state.wrongLog.length === 0) {
-        wrongList.innerHTML = '<div class="text-emerald-700 font-bold">太厲害了，沒有任何錯題紀錄！</div>';
-      } else {
-        state.wrongLog.slice(-10).forEach((item) => {
-          const row = document.createElement('div');
-          row.className = 'bg-white rounded-xl px-2.5 py-1.5 border border-slate-200 flex justify-between gap-2';
-          row.innerHTML = `<span><b>${item.q}</b></span><span class="text-rose-600">你答:${item.yours}</span><span class="text-emerald-700">正解:${item.correct}</span>`;
-          wrongList.appendChild(row);
-        });
+      if (!state.running) {
+        if (previewAutoRotate) previewChar.rotation.y += dt * 0.8;
+        camera.position.set(0, 2.4, 15.6);
+        camera.lookAt(0, 1.9, 11.5);
+        renderer.render(scene, camera);
+        return;
       }
 
-      document.getElementById('end-overlay').classList.remove('hidden');
-    }
+      // 5 分鐘倒數
+      state.timeLeft -= dt;
+      matchTimerBadge.textContent = `⏱️ ${formatMMSS(state.timeLeft)}`;
+      if (state.timeLeft <= 0) { endGame(); return; }
 
-    document.getElementById('start-btn').addEventListener('click', startGame);
-    document.getElementById('restart-btn').addEventListener('click', startGame);
-    document.getElementById('customize-btn').addEventListener('click', returnToTitle);
+      if (state.spectating) {
+        let anchorPos = new THREE.Vector3(0, TOWER_TOP_Y + 2.2, TOWER_Z);
+        let anchorYaw = camYaw;
+        if (state.spectateTargetId && state.spectateTargetId !== 'boss_npc') {
+          const rp = remotePlayers.get(state.spectateTargetId);
+          if (rp && rp.alive) {
+            anchorPos = rp.mesh.position.clone().add(new THREE.Vector3(0, 2.1, 0));
+            anchorYaw = rp.targetYaw || 0;
+          } else {
+            pickSpectateTarget(state.spectateTargetId);
+          }
+        }
+        const desired = new THREE.Vector3(anchorPos.x - Math.sin(anchorYaw) * 5.5, anchorPos.y + 1.8, anchorPos.z - Math.cos(anchorYaw) * 5.5);
+        camera.position.lerp(desired, Math.min(1, dt * 6));
+        camera.lookAt(anchorPos);
+      } else {
+        player.invuln = Math.max(0, player.invuln - dt);
+        const moveF = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0) - joyVecY;
+        const moveR = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0) + joyVecX;
+        const len = Math.hypot(moveF, moveR);
+        const speed = 7.5;
+        if (len > 0.05) {
+          const nf = moveF / Math.max(1, len), nr = moveR / Math.max(1, len);
+          const dx = (-Math.sin(camYaw) * nf + Math.cos(camYaw) * nr) * speed * dt;
+          const dz = (-Math.cos(camYaw) * nf - Math.sin(camYaw) * nr) * speed * dt;
+          player.pos.x = Math.max(-R + 2, Math.min(R - 2, player.pos.x + dx));
+          player.pos.z = Math.max(-R + 2, Math.min(R - 2, player.pos.z + dz));
+        }
+        player.velY -= 22 * dt;
+        player.pos.y += player.velY * dt;
+        if (player.pos.y <= 0) { player.pos.y = 0; player.velY = 0; player.onGround = true; }
+        camera.position.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
+        camera.rotation.order = 'YXZ'; camera.rotation.y = camYaw; camera.rotation.x = camPitch;
+
+        fbSyncTimer += dt;
+        if (fbMyRef && fbSyncTimer >= 0.12) {
+          fbSyncTimer = 0;
+          fbMyRef.update({ x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: camYaw, hp: player.hp, score: state.score, kills: state.kills, spectating: false }).catch(() => {});
+        }
+      }
+
+      // 頭頂題目投影
+      bossNpc.visibleToPlayer = camera.position.distanceTo(bossMesh.position) < 42;
+      projectLabel(bossEl, bossMesh.position.clone().add(new THREE.Vector3(0, 4.1, 0)), bossNpc.visibleToPlayer);
+      remotePlayers.forEach((rp) => {
+        rp.visibleToPlayer = rp.alive && camera.position.distanceTo(rp.mesh.position) < 38;
+        rp.el.innerHTML = `<div class="q-badge bg-slate-900/90 border-2 border-white/80 rounded-2xl px-2.5 py-1 text-center text-white"><div class="text-[10px]">${rp.name} (${rp.hp}/10)</div><div class="text-xs font-black text-yellow-300">${rp.question.q}</div></div>`;
+        projectLabel(rp.el, rp.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)), rp.visibleToPlayer);
+      });
+
+      // 光束淡出
+      for (let i = beams.length - 1; i >= 0; i--) {
+        beams[i].life -= dt;
+        beams[i].mesh.material.opacity = Math.max(0, beams[i].life / 0.25);
+        if (beams[i].life <= 0) { scene.remove(beams[i].mesh); beams.splice(i, 1); }
+      }
+
+      // 雷達
+      radarCtx.clearRect(0, 0, 124, 124);
+      const scale = 54 / R;
+      radarCtx.fillStyle = '#38bdf8';
+      radarCtx.beginPath(); radarCtx.arc(62 + player.pos.x * scale, 62 + player.pos.z * scale, 4, 0, Math.PI * 2); radarCtx.fill();
+      radarCtx.fillStyle = '#f43f5e';
+      radarCtx.beginPath(); radarCtx.arc(62, 62 + TOWER_Z * scale, 4, 0, Math.PI * 2); radarCtx.fill();
+      remotePlayers.forEach((rp) => {
+        if (!rp.alive) return;
+        radarCtx.fillStyle = '#fde047';
+        radarCtx.beginPath(); radarCtx.arc(62 + rp.mesh.position.x * scale, 62 + rp.mesh.position.z * scale, 3, 0, Math.PI * 2); radarCtx.fill();
+      });
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
-
-    // =========================================================================
-    // 14. 雷達小地圖繪製與主動畫迴圈
-    // =========================================================================
-    function drawRadar() {
-      const w = radarCanvas.width;
-      const h = radarCanvas.height;
-      const cx = w / 2;
-      const cy = h / 2;
-      const scale = (w / 2 - 6) / ARENA_RADIUS;
-
-      radarCtx.clearRect(0, 0, w, h);
-
-      radarCtx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-      obstacles.forEach((ob) => {
-        const x = cx + ob.minX * scale;
-        const y = cy + ob.minZ * scale;
-        radarCtx.fillRect(x, y, (ob.maxX - ob.minX) * scale, (ob.maxZ - ob.minZ) * scale);
-      });
-
-      enemies.forEach((e) => {
-        if (!e.alive) return;
-        const ex = cx + e.mesh.position.x * scale;
-        const ey = cy + e.mesh.position.z * scale;
-        radarCtx.beginPath();
-        radarCtx.arc(ex, ey, e.visibleToPlayer ? 4.3 : 3.2, 0, Math.PI * 2);
-        radarCtx.fillStyle = e.visibleToPlayer ? '#facc15' : '#94a3b8';
-        radarCtx.fill();
-      });
-
-      remotePlayers.forEach((rp) => {
-        if (!rp.alive) return;
-        const rx = cx + rp.mesh.position.x * scale;
-        const ry = cy + rp.mesh.position.z * scale;
-        radarCtx.beginPath();
-        radarCtx.arc(rx, ry, rp.visibleToPlayer ? 4.5 : 3.4, 0, Math.PI * 2);
-        radarCtx.fillStyle = rp.visibleToPlayer ? '#facc15' : '#94a3b8';
-        radarCtx.fill();
-      });
-
-      if (bossNpc) {
-        const bx = cx + bossNpc.mesh.position.x * scale;
-        const by = cy + bossNpc.mesh.position.z * scale;
-        radarCtx.beginPath();
-        radarCtx.arc(bx, by, 5.2, 0, Math.PI * 2);
-        radarCtx.fillStyle = bossNpc.angryTimer > 0 ? '#fb7185' : '#c084fc';
-        radarCtx.fill();
-      }
-
-      const px = cx + player.pos.x * scale;
-      const py = cy + player.pos.z * scale;
-      radarCtx.save();
-      radarCtx.translate(px, py);
-      radarCtx.rotate(-camYaw);
-      radarCtx.beginPath();
-      radarCtx.moveTo(0, -6);
-      radarCtx.lineTo(4.5, 5);
-      radarCtx.lineTo(-4.5, 5);
-      radarCtx.closePath();
-      radarCtx.fillStyle = '#38bdf8';
-      radarCtx.fill();
-      radarCtx.restore();
-    }
-
-    const clock = new THREE.Clock();
-    const tempVec = new THREE.Vector3();
-    const eyePos = new THREE.Vector3();
-    const enemyCenter = new THREE.Vector3();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.elapsedTime;
-
-      if (state.running && player.alive) {
-        state.timeLeft -= dt;
-        if (state.timeLeft <= 0) {
-          state.timeLeft = 0;
-          updateTimerUI();
-          endGame('timeout');
-          return;
-        }
-        updateTimerUI();
-
-        leaderboardTimer -= dt;
-        if (leaderboardTimer <= 0) {
-          leaderboardTimer = 0.8;
-          renderLiveLeaderboard();
-        }
-
-        if (keys['q'] || keys['arrowleft']) camYaw += 2.2 * dt;
-        if (keys['e'] || keys['arrowright']) camYaw -= 2.2 * dt;
-
-        let forward = 0;
-        let strafe = 0;
-        if (keys['w'] || keys['arrowup']) forward += 1;
-        if (keys['s'] || keys['arrowdown']) forward -= 1;
-        if (keys['a']) strafe -= 1;
-        if (keys['d']) strafe += 1;
-
-        if (Math.abs(joyVecX) > 0.1 || Math.abs(joyVecY) > 0.1) {
-          strafe += joyVecX;
-          forward -= joyVecY;
-        }
-
-        if (forward !== 0 || strafe !== 0) {
-          const len = Math.max(1, Math.hypot(forward, strafe));
-          forward /= len;
-          strafe /= len;
-          const speed = 7.6;
-          const sin = Math.sin(camYaw);
-          const cos = Math.cos(camYaw);
-          const dx = (-sin * forward + cos * strafe) * speed * dt;
-          const dz = (-cos * forward - sin * strafe) * speed * dt;
-
-          tryMovePlayerAxis('x', dx);
-          tryMovePlayerAxis('z', dz);
-        }
-
-        const previousY = player.pos.y;
-        player.velY -= 22 * dt;
-        player.pos.y += player.velY * dt;
-        const groundY = getGroundHeight(player.pos.x, player.pos.z, previousY, player.pos.y);
-        if (player.velY <= 0 && player.pos.y <= groundY + 0.08) {
-          player.pos.y = groundY;
-          player.velY = 0;
-          player.onGround = true;
-        } else {
-          const trappedTop = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.55);
-          if (trappedTop > 0 && player.pos.y < trappedTop && player.pos.y > trappedTop - 0.95 && player.velY <= 0) {
-            player.pos.y = trappedTop;
-            player.velY = 0;
-            player.onGround = true;
-          } else {
-            player.onGround = false;
-          }
-        }
-        if (player.invuln > 0) player.invuln -= dt;
-
-        eyePos.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
-        camera.position.copy(eyePos);
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = camYaw;
-        camera.rotation.x = camPitch;
-        camera.rotation.z = 0;
-
-        fpWandPivot.visible = true;
-        if (fpWand?.userData?.gem) {
-          fpWand.userData.gem.rotation.y += dt * 2.6;
-          fpWand.userData.halo.rotation.z += dt * 3.0;
-        }
-        const bob = Math.sin(elapsed * 3.2) * 0.018;
-        if (wandSwing > 0) wandSwing = Math.max(0, wandSwing - dt * 4.2);
-        const swingCurve = Math.sin(wandSwing * Math.PI);
-        fpWandPivot.position.set(0.38 - swingCurve * 0.08, -0.34 + bob + swingCurve * 0.06, -0.58 - swingCurve * 0.18);
-        fpWandPivot.rotation.set(-swingCurve * 0.72, 0, swingCurve * 0.25);
-
-        sparkleTimer -= dt;
-        if (sparkleTimer <= 0) {
-          sparkleTimer = 0.22;
-          emitWandSparkle();
-        }
-
-        if (fbMyRef) {
-          fbSyncTimer -= dt;
-          if (fbSyncTimer <= 0) {
-            fbSyncTimer = 0.1;
-            fbMyRef.update({
-              x: Number(player.pos.x.toFixed(2)),
-              y: Number(player.pos.y.toFixed(2)),
-              z: Number(player.pos.z.toFixed(2)),
-              yaw: Number(camYaw.toFixed(2)),
-              hp: player.hp,
-              score: state.score,
-              kills: state.kills,
-              updatedAt: firebase.database.ServerValue.TIMESTAMP,
-            }).catch(() => {});
-          }
-        }
-      } else {
-        fpWandPivot.visible = false;
-        if (previewAutoRotate && !isDraggingPreview) {
-          previewCharacter.rotation.y += dt * 0.85;
-        }
-        if (previewCharacter.userData.wand?.userData?.gem) {
-          previewCharacter.userData.wand.userData.gem.rotation.y += dt * 2.5;
-        }
-        camera.position.set(0.3, 2.7, 17.2);
-        camera.lookAt(0.3, 1.85, 11.5);
-        eyePos.copy(camera.position);
-      }
-
-      const widthHalf = window.innerWidth / 2;
-      const heightHalf = window.innerHeight / 2;
-      let crosshairLockTarget = null;
-
-      if (bossNpc && state.running) {
-        const dx = player.pos.x - bossNpc.mesh.position.x;
-        const dz = player.pos.z - bossNpc.mesh.position.z;
-        bossNpc.mesh.rotation.y = Math.atan2(dx, dz);
-
-        if (bossNpc.bossAura) {
-          bossNpc.bossAura.rotation.z += dt * 1.8;
-        }
-
-        if (bossNpc.bounceY > 0) {
-          bossNpc.bounceY = Math.max(0, bossNpc.bounceY - dt * 3.2);
-          bossNpc.mesh.position.y = bossNpc.baseY + Math.sin(bossNpc.bounceY * Math.PI) * 0.65;
-        } else {
-          bossNpc.mesh.position.y = bossNpc.baseY + Math.sin(elapsed * 2.2) * 0.08;
-        }
-
-        if (bossNpc.angryTimer > 0) {
-          bossNpc.angryTimer -= dt;
-          if (bossNpc.angryTimer <= 0) {
-            setBossFace('fierce');
-            renderBossLabel();
-          }
-        }
-        if (bossNpc.speechTimer > 0) {
-          bossNpc.speechTimer -= dt;
-          if (bossNpc.speechTimer <= 0) {
-            renderBossLabel();
-          }
-        }
-
-        enemyCenter.copy(bossNpc.mesh.position).add(new THREE.Vector3(0, 2.4, 0));
-        bossNpc.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
-
-        if (!bossNpc.visibleToPlayer) {
-          bossNpc.el.style.display = 'none';
-          if (state.targetedId === 'boss_npc') setTarget(null);
-        } else {
-          tempVec.copy(bossNpc.mesh.position).add(new THREE.Vector3(0, 4.35, 0));
-          tempVec.project(camera);
-          if (tempVec.z < 1) {
-            const sx = tempVec.x * widthHalf + widthHalf;
-            const sy = -tempVec.y * heightHalf + heightHalf;
-            bossNpc.el.style.left = `${sx}px`;
-            bossNpc.el.style.top = `${sy}px`;
-            bossNpc.el.style.display = 'block';
-            if (Math.hypot(sx - widthHalf, sy - heightHalf) < 95) {
-              crosshairLockTarget = bossNpc;
-            }
-          } else {
-            bossNpc.el.style.display = 'none';
-          }
-        }
-      } else if (bossNpc) {
-        bossNpc.el.style.display = 'none';
-      }
-
-      crosshairEl.classList.toggle('locked', Boolean(crosshairLockTarget));
-
-      remotePlayers.forEach((rp) => {
-        if (!rp.alive || !state.running) {
-          rp.el.style.display = 'none';
-          return;
-        }
-        rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12));
-        rp.mesh.rotation.y = rp.targetYaw + Math.PI;
-        enemyCenter.copy(rp.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
-        rp.visibleToPlayer = hasLineOfSight(eyePos, enemyCenter);
-        if (!rp.visibleToPlayer) {
-          rp.el.style.display = 'none';
-          if (state.targetedId === rp.id) setTarget(null);
-          return;
-        }
-        tempVec.copy(rp.mesh.position).add(new THREE.Vector3(0, 3.85, 0));
-        tempVec.project(camera);
-        if (tempVec.z < 1) {
-          const sx = tempVec.x * widthHalf + widthHalf;
-          const sy = -tempVec.y * heightHalf + heightHalf;
-          rp.el.style.left = `${sx}px`;
-          rp.el.style.top = `${sy}px`;
-          rp.el.style.display = 'block';
-          if (Math.hypot(sx - widthHalf, sy - heightHalf) < 75) {
-            crosshairLockTarget = rp;
-          }
-        } else {
-          rp.el.style.display = 'none';
-        }
-      });
-
-      for (let i = beams.length - 1; i >= 0; i--) {
-        const b = beams[i];
-        b.life -= dt;
-        if (b.life <= 0) {
-          scene.remove(b.mesh);
-          scene.remove(b.orb);
-          beams.splice(i, 1);
-        } else {
-          const ratio = b.life / b.maxLife;
-          b.mesh.material.opacity = ratio;
-          b.orb.position.lerpVectors(b.from, b.to, 1 - ratio);
-          b.orb.rotation.y += dt * 14;
-        }
-      }
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt;
-        if (p.life <= 0) {
-          scene.remove(p.mesh);
-          particles.splice(i, 1);
-        } else {
-          p.vel.y -= 20 * dt;
-          p.mesh.position.addScaledVector(p.vel, dt);
-          p.mesh.rotation.x += dt * 8;
-          p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.4));
-        }
-      }
-
-      for (let i = ambientSparkles.length - 1; i >= 0; i--) {
-        const s = ambientSparkles[i];
-        s.life -= dt;
-        if (s.life <= 0) {
-          scene.remove(s.mesh);
-          ambientSparkles.splice(i, 1);
-        } else {
-          s.mesh.position.addScaledVector(s.vel, dt);
-          s.mesh.material.opacity = s.life * 2;
-        }
-      }
-
-      if (state.running) drawRadar();
-      renderer.render(scene, camera);
-    }
-
-    window.onload = function () {
-      spawnAllEnemies();
-      animate();
-    };
   </script>
 </body>
 </html>
