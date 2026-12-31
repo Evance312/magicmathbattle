@@ -1037,13 +1037,17 @@
       return false;
     }
 
-    function getGroundHeight(x, z, currY) {
+    // 只在角色「由上往下穿過平台頂面」時判定落地，避免跳躍失敗後卡進平台內。
+    // 每一階都能獨立承接角色，玩家可逐階跳上高台。
+    function getGroundHeight(x, z, previousY, currentY) {
       let best = 0;
       for (const wk of walkables) {
-        if (x >= wk.minX - 0.2 && x <= wk.maxX + 0.2 && z >= wk.minZ - 0.2 && z <= wk.maxZ + 0.2) {
-          if (wk.maxY <= currY + 0.85 && wk.maxY > best) {
-            best = wk.maxY;
-          }
+        const insideTop =
+          x >= wk.minX - 0.2 && x <= wk.maxX + 0.2 &&
+          z >= wk.minZ - 0.2 && z <= wk.maxZ + 0.2;
+        const crossedTop = previousY >= wk.maxY - 0.08 && currentY <= wk.maxY + 0.08;
+        if (insideTop && crossedTop && wk.maxY > best) {
+          best = wk.maxY;
         }
       }
       return best;
@@ -2719,14 +2723,15 @@
           }
         }
 
+        const previousY = player.pos.y;
         player.velY -= 22 * dt;
         player.pos.y += player.velY * dt;
-        const groundY = getGroundHeight(player.pos.x, player.pos.z, player.pos.y);
-        if (player.pos.y <= groundY) {
+        const groundY = getGroundHeight(player.pos.x, player.pos.z, previousY, player.pos.y);
+        if (player.velY <= 0 && player.pos.y <= groundY + 0.08) {
           player.pos.y = groundY;
           player.velY = 0;
           player.onGround = true;
-        } else if (player.pos.y > groundY + 0.05) {
+        } else {
           player.onGround = false;
         }
         if (player.invuln > 0) player.invuln -= dt;
