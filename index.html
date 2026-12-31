@@ -51,6 +51,25 @@
       -webkit-user-select: text;
     }
 
+
+    /* 平板觸控數字鍵盤 */
+    .keypad-btn {
+      min-height: 39px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.24);
+      background: linear-gradient(to bottom, #f8fafc, #cbd5e1);
+      color: #0f172a;
+      font-size: 17px;
+      font-weight: 900;
+      box-shadow: 0 3px 0 rgba(15,23,42,.65);
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .keypad-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(15,23,42,.65); }
+    .keypad-action { background: linear-gradient(to bottom, #bae6fd, #38bdf8); }
+    .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 14px; }
+    .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 14px; }
+
     /* 3D 遊戲按鈕風格 */
     .btn-3d {
       box-shadow: 0 4px 0 rgba(15, 23, 42, 0.45), 0 8px 16px rgba(15, 23, 42, 0.25);
@@ -327,6 +346,25 @@
           清除
         </button>
       </form>
+      <!-- 平板／手機專用數字鍵盤：直接點選輸入，不必叫出系統鍵盤 -->
+      <div id="answer-keypad" class="grid grid-cols-4 gap-1.5 mt-2 p-2 bg-slate-900/90 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl">
+        <button type="button" data-key="7" class="keypad-btn">7</button>
+        <button type="button" data-key="8" class="keypad-btn">8</button>
+        <button type="button" data-key="9" class="keypad-btn">9</button>
+        <button type="button" data-key="backspace" class="keypad-btn keypad-action">⌫</button>
+        <button type="button" data-key="4" class="keypad-btn">4</button>
+        <button type="button" data-key="5" class="keypad-btn">5</button>
+        <button type="button" data-key="6" class="keypad-btn">6</button>
+        <button type="button" data-key="/" class="keypad-btn keypad-action">／</button>
+        <button type="button" data-key="1" class="keypad-btn">1</button>
+        <button type="button" data-key="2" class="keypad-btn">2</button>
+        <button type="button" data-key="3" class="keypad-btn">3</button>
+        <button type="button" data-key="-" class="keypad-btn keypad-action">−</button>
+        <button type="button" data-key="0" class="keypad-btn">0</button>
+        <button type="button" data-key="." class="keypad-btn">.</button>
+        <button type="button" data-key="clear" class="keypad-btn keypad-clear">清除</button>
+        <button type="button" data-key="enter" class="keypad-btn keypad-enter">施法！</button>
+      </div>
       <div class="mt-1.5 text-center text-[11px] font-bold text-white drop-shadow bg-slate-900/55 px-3 py-0.5 rounded-lg w-fit mx-auto">
         Q / E 或左右方向鍵也可轉向 · 支援整數、小數與分數等價判題
       </div>
@@ -1996,6 +2034,26 @@
     document.getElementById('clear-btn').addEventListener('click', () => {
       answerInput.value = '';
       answerInput.focus();
+    });
+
+    // 平板數字鍵盤：按鈕直接寫入答案欄，避免跳出系統螢幕鍵盤
+    document.getElementById('answer-keypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn) return;
+      const key = btn.dataset.key;
+      if (key === 'enter') {
+        answerForm.requestSubmit();
+        return;
+      }
+      if (key === 'clear') {
+        answerInput.value = '';
+        return;
+      }
+      if (key === 'backspace') {
+        answerInput.value = answerInput.value.slice(0, -1);
+        return;
+      }
+      answerInput.value += key;
     });
 
     // =========================================================================
