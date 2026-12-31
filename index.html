@@ -831,10 +831,9 @@
 
     const obstacles = [];
     const obstacleMeshes = [];
-    const walkables = []; // 保留地圖平台資料，但只有 stairs 會參與角色可行走判定
-    const stairs = [];
+    const walkables = [];
 
-    function addObstacle(x, y, z, w, h, d, color, isWalkable = false, isStair = false) {
+    function addObstacle(x, y, z, w, h, d, color, isWalkable = false) {
       const geo = new THREE.BoxGeometry(w, h, d);
       const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
       const mesh = new THREE.Mesh(geo, mat);
@@ -854,7 +853,6 @@
       };
       if (isWalkable) {
         walkables.push(box);
-        if (isStair) stairs.push(box);
       } else {
         obstacles.push(box);
       }
@@ -929,9 +927,9 @@
     // 可走上去的階梯高台
     function buildStairPlatform(cx, cz, dirX) {
       for (let i = 0; i < 4; i++) {
-        addObstacle(cx + dirX * (i * 1.15), 0, cz, 1.2, (i + 1) * 0.65, 3.0, 0xd97706, true, true);
+        addObstacle(cx + dirX * (i * 1.15), 0, cz, 1.2, (i + 1) * 0.65, 3.0, 0xd97706, true);
       }
-      addObstacle(cx + dirX * 5.6, 0, cz, 3.8, 2.6, 4.2, 0xb45309, true, true);
+      addObstacle(cx + dirX * 5.6, 0, cz, 3.8, 2.6, 4.2, 0xb45309, true);
     }
     buildStairPlatform(-10, -17, 1);
     buildStairPlatform(10, -17, -1);
@@ -1022,97 +1020,31 @@
     }
     buildBossTower();
 
-    const STEP_UP_HEIGHT = 0.72; // 階梯每階高度約 0.65，可直接走上，不需要跳躍
-
-    function overlapsXZ(x, z, r, box) {
-      return x + r > box.minX && x - r < box.maxX &&
-             z + r > box.minZ && z - r < box.maxZ;
-    }
-
-    // 一般障礙物一律是實體；只有階梯會依高度逐階抬升角色。
-    // 不把一般障礙物或地道頂部當成可站立平台。
     function collidesWithObstacle(x, z, r, currY = 0) {
-      const bodyTop = currY + PLAYER_EYE_HEIGHT;
       for (const ob of obstacles) {
-        if (overlapsXZ(x, z, r, ob) &&
-            bodyTop > ob.minY + 0.04 &&
-            currY < ob.maxY - 0.04) return true;
-      }
-      for (const step of stairs) {
-        if (!overlapsXZ(x, z, r, step)) continue;
-        const bodyOverlaps =
-          bodyTop > step.minY + 0.04 && currY < step.maxY - 0.04;
-        if (bodyOverlaps && step.maxY > currY + STEP_UP_HEIGHT + 0.04) {
+        if (x + r > ob.minX && x - r < ob.maxX && z + r > ob.minZ && z - r < ob.maxZ) {
           return true;
+        }
+      }
+      // 階梯與高台如果比玩家腳底高超過 0.85，從平地走過去會被擋住，不能直接穿牆
+      for (const wk of walkables) {
+        if (x + r > wk.minX && x - r < wk.maxX && z + r > wk.minZ && z - r < wk.maxZ) {
+          if (wk.maxY > currY + 0.85 && wk.minY < currY + PLAYER_EYE_HEIGHT) {
+            return true;
+          }
         }
       }
       return false;
     }
 
-    // 角色中心進入下一階時自動踏高；不要求跳躍，也不會因半徑提早撞到更高的階。
-    function tryMovePlayerAxis(axis, amount) {
-      const nx = player.pos.x + (axis === 'x' ? amount : 0);
-      const nz = player.pos.z + (axis === 'z' ? amount : 0);
-      const r = PLAYER_RADIUS;
-
-      // 一般障礙物不可穿越，也不可站上去。
-      for (const ob of obstacles) {
-        if (overlapsXZ(nx, nz, r, ob) &&
-            player.pos.y + PLAYER_EYE_HEIGHT > ob.minY + 0.04 &&
-            player.pos.y < ob.maxY - 0.04) return;
-      }
-
-      let targetStepTop = player.pos.y;
-      let blockedByStep = false;
-
-      // 用角色中心判斷目前踏入哪一階，避免碰撞半徑同時碰到前後兩階而被擋住。
-      for (const step of stairs) {
-        const centerInside =
-          nx > step.minX - 0.03 && nx < step.maxX + 0.03 &&
-          nz > step.minZ - 0.03 && nz < step.maxZ + 0.03;
-        if (!centerInside) continue;
-
-        const rise = step.maxY - player.pos.y;
-        if (rise > 0.04 && rise <= STEP_UP_HEIGHT + 0.04 && player.onGround && player.velY <= 0) {
-          targetStepTop = Math.max(targetStepTop, step.maxY);
-        } else if (rise > STEP_UP_HEIGHT + 0.04) {
-          blockedByStep = true;
-        }
-      }
-
-      if (blockedByStep) return;
-
-      // 側面仍有碰撞保護；允許踏上高度範圍內的階梯。
-      for (const step of stairs) {
-        if (!overlapsXZ(nx, nz, r, step)) continue;
-        const overlapsBody =
-          player.pos.y + PLAYER_EYE_HEIGHT > step.minY + 0.04 &&
-          player.pos.y < step.maxY - 0.04;
-        if (overlapsBody && step.maxY > player.pos.y + STEP_UP_HEIGHT + 0.04 &&
-            targetStepTop < step.maxY - 0.04) return;
-      }
-
-      if (axis === 'x') player.pos.x = nx;
-      else player.pos.z = nz;
-
-      if (targetStepTop > player.pos.y) {
-        player.pos.y = targetStepTop;
-        player.velY = 0;
-        player.onGround = true;
-      }
-    }
-
-    // 只有真正的階梯能承接角色；一般箱子、障礙物與地道頂部不能跳上去。
-    function getGroundHeight(x, z, previousY, currentY) {
+    function getGroundHeight(x, z, currY) {
       let best = 0;
-      for (const step of stairs) {
-        const insideTop =
-          x + PLAYER_RADIUS * 0.45 > step.minX &&
-          x - PLAYER_RADIUS * 0.45 < step.maxX &&
-          z + PLAYER_RADIUS * 0.45 > step.minZ &&
-          z - PLAYER_RADIUS * 0.45 < step.maxZ;
-        const crossedTop = previousY >= step.maxY - 0.04 && currentY <= step.maxY;
-        if (insideTop && crossedTop && step.maxY > best) best = step.maxY;
+      for (const wk of walkables) {
+        if (x >= wk.minX - 0.2 && x <= wk.maxX + 0.2 && z >= wk.minZ - 0.2 && z <= wk.maxZ + 0.2) {
+          if (wk.maxY <= currY + 0.85 && wk.maxY > best) {
+            best = wk.maxY;
+          }
+        }
       }
       return best;
     }
@@ -2779,19 +2711,22 @@
           const dx = (-sin * forward + cos * strafe) * speed * dt;
           const dz = (-cos * forward - sin * strafe) * speed * dt;
 
-          tryMovePlayerAxis('x', dx);
-          tryMovePlayerAxis('z', dz);
+          if (!collidesWithObstacle(player.pos.x + dx, player.pos.z, PLAYER_RADIUS, player.pos.y)) {
+            player.pos.x += dx;
+          }
+          if (!collidesWithObstacle(player.pos.x, player.pos.z + dz, PLAYER_RADIUS, player.pos.y)) {
+            player.pos.z += dz;
+          }
         }
 
-        const previousY = player.pos.y;
         player.velY -= 22 * dt;
         player.pos.y += player.velY * dt;
-        const groundY = getGroundHeight(player.pos.x, player.pos.z, previousY, player.pos.y);
-        if (player.velY <= 0 && player.pos.y <= groundY + 0.08) {
+        const groundY = getGroundHeight(player.pos.x, player.pos.z, player.pos.y);
+        if (player.pos.y <= groundY) {
           player.pos.y = groundY;
           player.velY = 0;
           player.onGround = true;
-        } else {
+        } else if (player.pos.y > groundY + 0.05) {
           player.onGround = false;
         }
         if (player.invuln > 0) player.invuln -= dt;
