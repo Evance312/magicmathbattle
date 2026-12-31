@@ -349,8 +349,8 @@
 
       <form id="answer-form" class="bg-slate-900/82 backdrop-blur-md p-1.5 rounded-xl border border-white/25 shadow-2xl flex items-center gap-1.5">
         <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
-          placeholder="輸入任意可見對手的答案施法扣 1 血（如 4.2 或 3/4）..."
-          class="flex-1 min-w-0 bg-white text-slate-900 font-black text-sm sm:text-base rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
+          placeholder="答案"
+          class="flex-none w-[64px] h-[25px] min-w-0 bg-white text-slate-900 font-black text-sm text-center rounded-md px-1 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
         <button type="submit"
           class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs px-2.5 py-1.5 rounded-lg border border-amber-200 whitespace-nowrap">
           ✨ 施法！
@@ -444,7 +444,7 @@
         <!-- 帽子配件 -->
         <div class="mb-2.5">
           <div class="text-xs font-black text-slate-700 mb-1">帽子配件</div>
-          <div id="hat-options" class="grid grid-cols-5 gap-1"></div>
+          <div id="hat-options" class="grid grid-cols-3 sm:grid-cols-4 gap-1"></div>
         </div>
 
         <hr class="my-2.5 border-slate-200" />
@@ -558,6 +558,13 @@
       { id: 'crown', label: '👑 皇冠' },
       { id: 'cat', label: '🐱 貓耳' },
       { id: 'goggles', label: '🥽 護目鏡' },
+      { id: 'halo', label: '😇 天使光環' },
+      { id: 'flower', label: '🌸 花冠' },
+      { id: 'bunny', label: '🐰 兔耳' },
+      { id: 'knight', label: '🛡️ 騎士盔' },
+      { id: 'beret', label: '🎨 貝雷帽' },
+      { id: 'headphones', label: '🎧 耳機' },
+      { id: 'star', label: '⭐ 星星髮飾' },
       { id: 'none', label: '無' },
     ];
     const WAND_STYLES = [
@@ -565,6 +572,10 @@
       { id: 'holly', label: '冬青木經典' },
       { id: 'vine', label: '籐木螺旋' },
       { id: 'yew', label: '蛇木骨節' },
+      { id: 'phoenix', label: '🔥 鳳凰羽杖' },
+      { id: 'frost', label: '❄️ 冰晶法杖' },
+      { id: 'thunder', label: '⚡ 雷霆法杖' },
+      { id: 'moon', label: '🌙 月影法杖' },
     ];
     const WAND_BODY_COLORS = [
       { label: '核桃木', hex: 0x6b4423, css: '#6b4423' },
@@ -1088,26 +1099,74 @@
 
     function createHatMesh(hatType) {
       const g = new THREE.Group();
+      const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.24 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.5 });
+      const pink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 });
+      const silver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.28 });
       if (hatType === 'wizard') {
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0x4c1d95 }));
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.15, 16), new THREE.MeshStandardMaterial({ color: 0x5b21b6 }));
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 20), dark);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.15, 16), new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.55 }));
         cone.position.y = 0.6;
-        g.add(brim, cone);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 8, 24), gold);
+        band.position.y = 0.12;
+        g.add(brim, cone, band);
       } else if (hatType === 'crown') {
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.25 }));
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.28, 10), gold);
         band.position.y = 0.14;
         g.add(band);
-      } else if (hatType === 'cat') {
-        const earMat = new THREE.MeshStandardMaterial({ color: 0xf472b6 });
+        for (let i = 0; i < 5; i++) {
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), gold);
+          spike.position.set(-0.36 + i * 0.18, 0.38, 0);
+          g.add(spike);
+        }
+        const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
+        jewel.position.set(0, 0.18, 0.43); g.add(jewel);
+      } else if (hatType === 'cat' || hatType === 'bunny') {
+        const earMat = hatType === 'cat' ? pink : new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
         [-0.28, 0.28].forEach((x) => {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 4), earMat);
-          ear.position.set(x, 0.2, 0);
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(hatType === 'cat' ? 0.18 : 0.2, hatType === 'cat' ? 0.42 : 0.72, 5), earMat);
+          ear.position.set(x, hatType === 'cat' ? 0.2 : 0.34, 0);
+          ear.rotation.z = x < 0 ? 0.12 : -0.12;
           g.add(ear);
+          if (hatType === 'bunny') {
+            const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.48, 5), pink);
+            inner.position.set(x, 0.36, 0.12); inner.rotation.z = x < 0 ? 0.12 : -0.12; g.add(inner);
+          }
         });
       } else if (hatType === 'goggles') {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-        bar.position.set(0, -0.05, 0.36);
-        g.add(bar);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.16), dark); strap.position.set(0, -0.06, 0.27); g.add(strap);
+        [-0.23, 0.23].forEach((x) => {
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.35, roughness: 0.18, transparent: true, opacity: 0.88 }));
+          lens.rotation.x = Math.PI / 2; lens.position.set(x, -0.05, 0.36); g.add(lens);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 20), gold); rim.position.set(x, -0.05, 0.42); g.add(rim);
+        });
+      } else if (hatType === 'halo') {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.055, 10, 32), gold);
+        ring.position.y = 0.42; ring.rotation.x = 0.12; g.add(ring);
+        const glow = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.09, 8, 32), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24 }));
+        glow.position.copy(ring.position); glow.rotation.copy(ring.rotation); g.add(glow);
+      } else if (hatType === 'flower') {
+        for (let i = 0; i < 9; i++) {
+          const a = i * Math.PI * 2 / 9;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), i % 2 ? pink : new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+          petal.scale.set(1, 0.65, 0.55); petal.position.set(Math.cos(a) * 0.48, 0.1, Math.sin(a) * 0.42); g.add(petal);
+        }
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), gold); center.position.set(0, 0.14, 0.42); g.add(center);
+      } else if (hatType === 'knight') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.53, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), silver); dome.position.y = 0.03; g.add(dome);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.12), dark); visor.position.set(0, -0.12, 0.43); g.add(visor);
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 5), new THREE.MeshStandardMaterial({ color: 0xef4444 })); crest.position.set(0, 0.55, 0); g.add(crest);
+      } else if (hatType === 'beret') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 10), new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.85 }));
+        cap.scale.set(1, 0.38, 0.92); cap.position.set(0, 0.08, 0); g.add(cap);
+        const button = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), gold); button.position.set(0.12, 0.29, 0); g.add(button);
+      } else if (hatType === 'headphones') {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.07, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35 }));
+        arc.rotation.z = Math.PI; arc.position.y = 0.18; g.add(arc);
+        [-0.48, 0.48].forEach((x) => { const cup = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.22), new THREE.MeshStandardMaterial({ color: 0x7c3aed, metalness: 0.25 })); cup.position.set(x, -0.02, 0); g.add(cup); });
+      } else if (hatType === 'star') {
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), gold); star.position.set(0.34, 0.28, 0.28); g.add(star);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 8, 24), new THREE.MeshStandardMaterial({ color: 0x7c3aed })); band.position.y = 0.03; g.add(band);
       }
       return g;
     }
@@ -1208,6 +1267,25 @@
           claw.rotation.x = Math.sin(ang) * 0.38;
           group.add(claw);
         }
+      } else if (style === 'phoenix' || style === 'frost' || style === 'thunder' || style === 'moon') {
+        // 四種新式法杖共用雕刻杖芯，依主題加入羽翼、冰刺、閃電或月牙裝飾
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.062, 0.98, 12), bodyMat);
+        shaft.position.y = 0.48; group.add(shaft);
+        const accentHex = style === 'phoenix' ? 0xf97316 : style === 'frost' ? 0x7dd3fc : style === 'thunder' ? 0xfacc15 : 0xc4b5fd;
+        const accent = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.25, metalness: 0.35, roughness: 0.3 });
+        for (let i = 0; i < 3; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065 - i * 0.006, 0.012, 8, 18), style === 'moon' ? metalMat : accent);
+          ring.rotation.x = Math.PI / 2; ring.position.y = 0.18 + i * 0.13; group.add(ring);
+        }
+        if (style === 'phoenix') {
+          [-1, 1].forEach((side) => { const wing = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 5), accent); wing.position.set(side * 0.1, 0.83, 0); wing.rotation.z = side * Math.PI / 2.7; group.add(wing); });
+        } else if (style === 'frost') {
+          for (let i = 0; i < 4; i++) { const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.25, 5), accent); const a = i * Math.PI / 2; spike.position.set(Math.cos(a) * 0.07, 0.84, Math.sin(a) * 0.07); spike.rotation.z = -Math.cos(a) * 0.5; spike.rotation.x = Math.sin(a) * 0.5; group.add(spike); }
+        } else if (style === 'thunder') {
+          const bolt = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), accent); bolt.scale.set(0.55, 1.8, 0.55); bolt.position.set(0.09, 0.82, 0); group.add(bolt);
+        } else {
+          const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20, Math.PI * 1.45), accent); crescent.position.y = 0.88; crescent.rotation.z = -0.7; group.add(crescent);
+        }
       } else {
         // 冬青木經典：流線錐形杖身 + 波浪雕花握柄 + 雙層圓盤護手
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.054, 0.96, 14), bodyMat);
@@ -1260,6 +1338,22 @@
         const hr2 = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 8, 16), darkMetalMat);
         hr2.rotation.x = Math.PI / 2.6;
         halo.add(hr1, hr2);
+      } else if (style === 'phoenix') {
+        gem = new THREE.Mesh(new THREE.TetrahedronGeometry(0.15, 0), gemMat); gem.scale.set(0.9, 1.45, 0.9); gem.position.y = 1.08;
+        halo = new THREE.Group(); halo.position.y = 1.04;
+        const h1 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 8, 22), metalMat); h1.rotation.x = Math.PI / 2.8;
+        const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 8, 22), gemMat); h2.rotation.y = Math.PI / 2; halo.add(h1, h2);
+      } else if (style === 'frost') {
+        gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), gemMat); gem.position.y = 1.08;
+        halo = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 8, 24), gemMat); halo.position.y = 1.05; halo.rotation.x = Math.PI / 2;
+      } else if (style === 'thunder') {
+        gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), gemMat); gem.scale.set(0.7, 1.55, 0.7); gem.position.y = 1.08;
+        halo = new THREE.Group(); halo.position.y = 1.05;
+        const h1 = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.016, 8, 20), metalMat); h1.rotation.y = Math.PI / 2;
+        const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 8, 20), gemMat); h2.rotation.x = Math.PI / 2; halo.add(h1, h2);
+      } else if (style === 'moon') {
+        gem = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), gemMat); gem.scale.set(0.85, 1.3, 0.85); gem.position.y = 1.07;
+        halo = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.014, 8, 24), metalMat); halo.position.y = 1.05; halo.rotation.z = Math.PI / 3;
       } else {
         // 冬青木經典：經典八面體鑽石水晶 + 優雅單層發光星環
         gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), gemMat);
@@ -1311,6 +1405,40 @@
       const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 0.45), pantsMat);
       rightLeg.position.set(0.26, 0.45, 0);
       root.add(leftLeg, rightLeg);
+
+      // 立體服裝細節：披肩領口、腰帶與徽章、袍襬滾邊、袖口、手套和靴子
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.35, roughness: 0.4 });
+      const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.65 });
+      const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.82 });
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(1.03, 0.13, 0.64), darkTrimMat);
+      belt.position.set(0, 1.04, 0); root.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.19, 0.07), trimMat);
+      buckle.position.set(0, 1.05, 0.34); root.add(buckle);
+      const collar = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.25, 4), trimMat);
+      collar.position.set(0, 1.99, 0.24); collar.rotation.y = Math.PI / 4; root.add(collar);
+      const robeHem = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.64), trimMat);
+      robeHem.position.set(0, 0.94, 0); root.add(robeHem);
+      for (let i = 0; i < 3; i++) {
+        const button = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), trimMat);
+        button.position.set(0, 1.72 - i * 0.19, 0.315); root.add(button);
+      }
+      [-0.75, 0.75].forEach((x) => {
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.13, 0.43), trimMat);
+        cuff.position.set(x, 0.98, 0); root.add(cuff);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.32), gloveMat);
+        hand.position.set(x, 0.82, 0.015); root.add(hand);
+      });
+      [-0.26, 0.26].forEach((x) => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.58), bootMat);
+        boot.position.set(x, 0.12, 0.06); root.add(boot);
+        const bootTop = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.1, 0.46), trimMat);
+        bootTop.position.set(x, 0.27, 0); root.add(bootTop);
+      });
+      [-0.48, 0.48].forEach((x) => {
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), trimMat);
+        shoulder.scale.set(1.25, 0.62, 1.05); shoulder.position.set(x, 1.91, 0); root.add(shoulder);
+      });
 
       root.userData = { head, body, leftArm, rightArm, leftLeg, rightLeg, hatSlot, wand, faceMat, skinMat, shirtMat };
       return root;
@@ -2304,7 +2432,7 @@
       btn.type = 'button';
       btn.textContent = h.label;
       const isDefault = h.id === customization.hat;
-      btn.className = `chip-btn text-[11px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${isDefault ? 'active' : ''}`;
+      btn.className = `chip-btn text-[10px] font-black py-1.5 px-1 rounded-xl border-2 border-slate-200 bg-slate-100 text-slate-800 transition ${isDefault ? 'active' : ''}`;
       btn.addEventListener('click', () => {
         customization.hat = h.id;
         const slot = previewCharacter.userData.hatSlot;
