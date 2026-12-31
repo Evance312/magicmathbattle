@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>3D 數學大亂鬥（五年級版）— 魔法競技場</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -27,6 +27,9 @@
       overflow: hidden;
       font-family: 'Noto Sans TC', system-ui, sans-serif;
       background: #0f172a;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
     }
     #game-container {
       position: relative;
@@ -34,6 +37,7 @@
       height: 100vh;
       overflow: hidden;
       transform-origin: center center;
+      touch-action: none;
     }
     #canvas-mount {
       cursor: grab;
@@ -47,14 +51,19 @@
       width: 100%;
       height: 100%;
     }
+    #mobile-controls, #answer-keypad, .keypad-btn, button {
+      touch-action: none;
+    }
     input[type="text"], input[type="url"] {
       user-select: text;
       -webkit-user-select: text;
+      font-size: 16px !important;
+      touch-action: manipulation;
     }
 
     /* 平板觸控數字鍵盤 */
     #answer-keypad {
-      width: min(100%, 224px);
+      width: min(100%, 248px);
       margin-left: auto;
       margin-right: auto;
       gap: 3px !important;
@@ -66,37 +75,37 @@
       backdrop-filter: none !important;
     }
     #answer-form {
-      width: min(100%, 224px);
+      width: min(100%, 248px);
       margin: 0 auto;
     }
     #answer-input {
       display: block;
       width: 100%;
-      height: 25px;
+      height: 30px;
       box-sizing: border-box;
       border: 1px solid #cbd5e1;
+      line-height: 1;
     }
     .keypad-btn {
-      min-height: 25px;
+      min-height: 28px;
       padding: 1px 2px;
       border-radius: 6px;
       border: 1px solid rgba(255,255,255,.24);
       background: linear-gradient(to bottom, #f8fafc, #cbd5e1);
       color: #0f172a;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.1;
       font-weight: 900;
       box-shadow: 0 1px 0 rgba(15,23,42,.65);
-      touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
     .keypad-btn:active { transform: translateY(1px); box-shadow: none; }
     .keypad-action { background: linear-gradient(to bottom, #bae6fd, #38bdf8); }
-    .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 11px; }
-    .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 11px; }
+    .keypad-clear { background: linear-gradient(to bottom, #fecaca, #f87171); font-size: 12px; }
+    .keypad-enter { background: linear-gradient(to bottom, #fde68a, #f59e0b); font-size: 12px; }
     @media (max-height: 700px) {
-      .keypad-btn { min-height: 22px; font-size: 12px; }
-      #answer-keypad { width: min(100%, 204px); }
+      .keypad-btn { min-height: 24px; font-size: 13px; }
+      #answer-keypad, #answer-form { width: min(100%, 224px); }
     }
 
     /* 3D 遊戲按鈕風格 */
@@ -289,22 +298,28 @@
     <!-- 受擊紅閃特效 -->
     <div id="damage-flash"></div>
 
-    <!-- 頂部簡潔操作提示條（對戰中顯示） -->
-    <div id="top-hint" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-      <div class="bg-slate-900/75 backdrop-blur-md text-white text-[11px] sm:text-xs font-black px-4 py-1.5 rounded-full border border-white/25 shadow-lg whitespace-nowrap">
-        拖曳滑鼠轉向 · WASD 移動 · Space 跳躍 · Enter 作答施法（全體統一 10 滴血）
+    <!-- 頂部倒數計時與操作提示條（對戰中顯示） -->
+    <div id="top-hint" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex flex-col items-center gap-1.5">
+      <div id="match-timer-badge" class="bg-slate-900/90 backdrop-blur-md text-amber-300 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-amber-400/80 shadow-xl tabular-nums">
+        ⏱️ 05:00
+      </div>
+      <div class="hidden sm:block bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-black px-4 py-1 rounded-full border border-white/25 shadow-lg whitespace-nowrap">
+        拖曳轉向 · WASD / 搖桿移動 · Space 跳躍 · 答題施法（每場 5 分鐘）
       </div>
     </div>
 
-    <!-- 左上角：雷達小地圖與提示（對戰中顯示） -->
+    <!-- 左上角：雷達小地圖與即時排行榜（對戰中顯示） -->
     <div id="hud-left" class="hidden fixed top-3 left-3 z-30 flex flex-col gap-2">
-      <div class="relative w-[132px] h-[132px]">
-        <canvas id="radar-canvas" width="132" height="132"></canvas>
-        <div class="absolute bottom-1.5 right-2 text-[9px] font-black text-sky-200/90 pointer-events-none">雷達小地圖</div>
+      <div class="relative w-[124px] h-[124px]">
+        <canvas id="radar-canvas" width="124" height="124"></canvas>
+        <div class="absolute bottom-1 right-2 text-[9px] font-black text-sky-200/90 pointer-events-none">雷達</div>
       </div>
-      <div class="bg-slate-900/75 backdrop-blur-sm text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-white/20 max-w-[180px] leading-snug">
-        <div>🟡 可見對手</div>
-        <div>⚪ 掩體後對手</div>
+      <div class="bg-slate-900/80 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1.5 rounded-xl border border-white/20 w-[160px] shadow-lg">
+        <div class="text-amber-300 font-black mb-1 flex items-center justify-between">
+          <span>🏆 即時排行</span>
+          <span class="text-slate-300 font-bold">分/殺</span>
+        </div>
+        <div id="live-leaderboard" class="space-y-0.5 leading-snug"></div>
       </div>
     </div>
 
@@ -314,7 +329,7 @@
         <div class="bg-slate-900/85 backdrop-blur-sm text-white px-3 py-1.5 rounded-2xl border border-white/25 flex items-center gap-3 text-xs sm:text-sm font-black shadow-lg">
           <div class="flex items-center gap-1.5">
             <span>HP</span>
-            <div class="w-24 sm:w-28 h-3 bg-slate-700 rounded-full overflow-hidden border border-white/30">
+            <div class="w-20 sm:w-28 h-3 bg-slate-700 rounded-full overflow-hidden border border-white/30">
               <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-200" style="width: 100%;"></div>
             </div>
             <span id="hud-hp-text" class="text-emerald-300 tabular-nums">10/10</span>
@@ -335,8 +350,8 @@
       <div id="kill-feed" class="flex flex-col items-end gap-1 max-w-[270px] pointer-events-none"></div>
     </div>
 
-    <!-- 中央上方短暫提示訊息（取代 alert） -->
-    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
+    <!-- 中央上方短暫提示訊息 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200">
       <div id="toast-text" class="bg-slate-900/90 text-white text-xs sm:text-sm font-black px-4 py-2 rounded-2xl border border-white/25 shadow-xl"></div>
     </div>
 
@@ -364,7 +379,7 @@
       <form id="answer-form" class="flex items-center justify-center w-full p-0 m-0 bg-transparent border-0 shadow-none">
         <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
           placeholder="輸入答案"
-          class="w-full h-[25px] min-w-0 bg-white text-slate-900 font-black text-xs text-center rounded-md px-2 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
+          class="w-full min-w-0 bg-white text-slate-900 font-black text-center rounded-md px-2 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
       </form>
       <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1">
         <button type="button" data-key="7" class="keypad-btn">7</button>
@@ -384,9 +399,6 @@
         <button type="button" data-key="clear" class="keypad-btn keypad-clear">清除</button>
         <button type="button" data-key="enter" class="keypad-btn keypad-enter">施法！</button>
       </div>
-      <div class="mt-1 text-center text-[9px] font-bold text-white/90 drop-shadow bg-slate-900/55 px-2 py-0.5 rounded-md w-fit mx-auto">
-        Q / E 或左右方向鍵也可轉向 · 支援整數、小數與分數等價判題
-      </div>
     </div>
 
     <!-- 標題畫面與即時 3D 角色＋魔法棒完整自訂義面板 -->
@@ -394,7 +406,7 @@
       <div class="flex flex-col items-start gap-2 pointer-events-auto mb-3 md:mb-0 md:self-start">
         <div class="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-xs px-3.5 py-1 rounded-full shadow-lg border border-white/30">
           <span>🪄 第一人稱魔法競技場</span>
-          <span class="bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full text-[10px]">統一 10 滴血</span>
+          <span class="bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full text-[10px]">每場 5 分鐘</span>
         </div>
         <h1 class="text-3xl sm:text-4xl font-black text-white drop-shadow-[0_4px_12px_rgba(15,23,42,0.85)] leading-tight">
           3D 數學大亂鬥
@@ -414,7 +426,7 @@
       </div>
 
       <!-- 右側：完整角色＋魔法棒自訂義與房間設定卡片 -->
-      <div class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-indigo-400 w-full max-w-[400px] p-4 sm:p-5 max-h-[92vh] overflow-y-auto">
+      <div class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-indigo-400 w-full max-w-[400px] p-4 sm:p-5 max-h-[92vh] overflow-y-auto" style="touch-action: pan-y;">
         <div class="flex items-center justify-between mb-2.5">
           <h2 class="text-base sm:text-lg font-black text-slate-900">🎨 自訂角色與魔法棒</h2>
           <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">左側即時旋轉預覽</span>
@@ -423,7 +435,7 @@
         <div class="mb-2.5">
           <label for="player-name-input" class="block text-xs font-black text-slate-700 mb-1">玩家暱稱</label>
           <input id="player-name-input" type="text" maxlength="10" value="小法師"
-            class="w-full bg-slate-100 text-slate-900 font-black text-sm rounded-xl px-3 py-1.5 border-2 border-slate-200 focus:border-indigo-500 outline-none" />
+            class="w-full bg-slate-100 text-slate-900 font-black rounded-xl px-3 py-1.5 border-2 border-slate-200 focus:border-indigo-500 outline-none" />
         </div>
 
         <div class="mb-2.5">
@@ -469,7 +481,7 @@
           <div class="flex items-center gap-2">
             <label for="room-code-input" class="text-[11px] font-black text-slate-700 whitespace-nowrap">房號代碼</label>
             <input id="room-code-input" type="text" maxlength="6" value="5012"
-              class="w-20 bg-white text-slate-900 font-black text-xs text-center rounded-lg px-2 py-1 border border-slate-300 outline-none focus:border-indigo-500" />
+              class="w-24 bg-white text-slate-900 font-black text-center rounded-lg px-2 py-1 border border-slate-300 outline-none focus:border-indigo-500" />
             <label class="flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer ml-auto">
               <input id="bc-toggle" type="checkbox" class="rounded accent-indigo-600" />
               雙分頁播報
@@ -478,26 +490,31 @@
           <details class="text-[11px]">
             <summary class="font-bold text-indigo-600 cursor-pointer select-none">進階：選用 Firebase Realtime DB 網址</summary>
             <input id="firebase-url-input" type="url" value="https://mathmagicbattle-default-rtdb.asia-southeast1.firebasedatabase.app/" placeholder="https://your-project.firebaseio.com"
-              class="mt-1.5 w-full bg-white text-slate-800 font-medium text-[11px] rounded-lg px-2.5 py-1.5 border border-slate-300 outline-none focus:border-indigo-500" />
+              class="mt-1.5 w-full bg-white text-slate-800 font-medium rounded-lg px-2.5 py-1.5 border border-slate-300 outline-none focus:border-indigo-500" />
             <p class="mt-1 text-[10px] text-slate-500">已預設填入老師的 Firebase 網址；輸入同一房號即可讓全班同學即時連線對戰。</p>
           </details>
         </div>
 
         <button id="start-btn" type="button"
           class="btn-3d w-full bg-gradient-to-b from-violet-500 to-indigo-700 hover:from-violet-400 hover:to-indigo-600 text-white font-black text-lg py-3 rounded-2xl border-2 border-violet-200">
-          開始對戰（HP 10/10）🪄
+          開始對戰（5 分鐘）🪄
         </button>
       </div>
     </div>
 
-    <!-- 結算與錯題回顧覆蓋層 -->
+    <!-- 結算、排行榜與錯題回顧覆蓋層 -->
     <div id="end-overlay" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-      <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-6 text-center max-h-[90vh] flex flex-col">
+      <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-6 text-center max-h-[92vh] flex flex-col" style="touch-action: pan-y;">
         <div id="end-badge" class="text-4xl mb-1">🏆</div>
-        <h2 id="end-title" class="text-2xl font-black text-slate-900 mb-1">勝利！</h2>
-        <p id="end-summary" class="text-slate-600 text-sm font-bold mb-4"></p>
+        <h2 id="end-title" class="text-2xl font-black text-slate-900 mb-1">時間到！</h2>
+        <p id="end-summary" class="text-slate-600 text-sm font-bold mb-3"></p>
 
-        <div class="bg-slate-100 rounded-2xl p-3 text-left overflow-y-auto max-h-52 mb-4 border border-slate-200">
+        <div class="bg-amber-50 rounded-2xl p-3 text-left overflow-y-auto max-h-44 mb-3 border-2 border-amber-200">
+          <div class="text-xs font-black text-amber-800 mb-2">👑 本場排行榜</div>
+          <div id="end-leaderboard" class="space-y-1.5 text-xs text-slate-800 font-bold"></div>
+        </div>
+
+        <div class="bg-slate-100 rounded-2xl p-3 text-left overflow-y-auto max-h-36 mb-4 border border-slate-200">
           <div class="text-xs font-black text-slate-700 mb-2">📝 錯題回顧</div>
           <div id="wrong-list" class="space-y-1.5 text-xs text-slate-700 font-medium"></div>
         </div>
@@ -518,9 +535,32 @@
 
   <script>
     // =========================================================================
+    // 0. 平板防放大（iOS Safari 雙指手勢與連點縮放攔截）
+    // =========================================================================
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+      document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    });
+    let lastTouchEndTime = 0;
+    document.addEventListener('touchend', (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const now = Date.now();
+      if (now - lastTouchEndTime <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEndTime = now;
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    // =========================================================================
     // 1. 全域常數、狀態與 DOM 參考
     // =========================================================================
     const UNIFIED_MAX_HP = 10;
+    const MATCH_DURATION_SEC = 5 * 60; // 每場 5 分鐘
     const ARENA_RADIUS = 24;
     const PLAYER_RADIUS = 0.65;
     const PLAYER_EYE_HEIGHT = 1.65;
@@ -601,6 +641,7 @@
 
     const state = {
       running: false,
+      timeLeft: MATCH_DURATION_SEC,
       score: 0,
       kills: 0,
       correctCount: 0,
@@ -623,6 +664,7 @@
     let fbMyRef = null;
     let fbShotsRef = null;
     let fbSyncTimer = 0;
+    let leaderboardTimer = 0;
     const myPlayerId = 'p_' + Math.random().toString(36).slice(2, 10);
     let myQuestion = null;
     const remotePlayers = new Map();
@@ -632,7 +674,9 @@
     const crosshairEl = document.getElementById('crosshair');
     const damageFlash = document.getElementById('damage-flash');
     const topHintEl = document.getElementById('top-hint');
+    const matchTimerBadge = document.getElementById('match-timer-badge');
     const hudLeftEl = document.getElementById('hud-left');
+    const liveLeaderboardEl = document.getElementById('live-leaderboard');
     const hudRightEl = document.getElementById('hud-right');
     const hudBottom = document.getElementById('hud-bottom');
     const mobileControlsEl = document.getElementById('mobile-controls');
@@ -695,7 +739,7 @@
     };
 
     // =========================================================================
-    // 3. UI 輔助函式
+    // 3. UI 輔助函式與排行榜
     // =========================================================================
     let toastTimer = null;
     function showToast(msg, colorClass = 'text-white') {
@@ -735,6 +779,55 @@
       el.textContent = text;
       labelsLayer.appendChild(el);
       setTimeout(() => el.remove(), 880);
+    }
+
+    function formatTimeMMSS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      matchTimerBadge.textContent = `⏱️ ${formatTimeMMSS(state.timeLeft)}`;
+      if (state.timeLeft <= 30) {
+        matchTimerBadge.className = 'bg-rose-900/95 backdrop-blur-md text-rose-200 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-rose-400 shadow-xl tabular-nums animate-pulse';
+      } else {
+        matchTimerBadge.className = 'bg-slate-900/90 backdrop-blur-md text-amber-300 text-sm sm:text-base font-black px-5 py-1 rounded-full border-2 border-amber-400/80 shadow-xl tabular-nums';
+      }
+    }
+
+    function getSortedLeaderboard() {
+      const list = [{
+        id: myPlayerId,
+        name: customization.name,
+        score: state.score,
+        kills: state.kills,
+        isMe: true,
+      }];
+      remotePlayers.forEach((rp) => {
+        list.push({
+          id: rp.id,
+          name: rp.name,
+          score: rp.score || 0,
+          kills: rp.kills || 0,
+          isMe: false,
+        });
+      });
+      list.sort((a, b) => (b.score - a.score) || (b.kills - a.kills) || a.name.localeCompare(b.name, 'zh-Hant'));
+      return list;
+    }
+
+    function renderLiveLeaderboard() {
+      const list = getSortedLeaderboard().slice(0, 5);
+      liveLeaderboardEl.innerHTML = '';
+      list.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-1 ${p.isMe ? 'text-sky-300 font-black' : 'text-slate-100'}`;
+        row.innerHTML = `<span class="truncate">${medal} ${p.name}</span><span class="tabular-nums shrink-0">${p.score}/${p.kills}</span>`;
+        liveLeaderboardEl.appendChild(row);
+      });
     }
 
     // =========================================================================
@@ -1010,13 +1103,6 @@
       return Math.max(0, Math.min(dx, dz));
     }
 
-    function collidesWithObstacle(x, z, r) {
-      for (const ob of obstacles) {
-        if (obstacleOverlapDepth(x, z, r, ob) > 0.001) return true;
-      }
-      return false;
-    }
-
     function getSupportTopAt(x, z, r = PLAYER_RADIUS * 0.72) {
       let top = 0;
       for (const step of stairs) {
@@ -1042,7 +1128,6 @@
         }
       }
 
-      // 階梯／平台側面碰撞：腳底低於階梯頂面且不是可跨步高度時擋住，避免從側面鑽入
       for (const step of stairs) {
         const hitR = r * 0.78;
         if (!overlapsXZ(nx, nz, hitR, step)) continue;
@@ -1057,7 +1142,6 @@
       if (axis === 'x') player.pos.x = nx;
       else player.pos.z = nz;
 
-      // 走上階梯或跳上平台邊緣時，若腳底已接近頂面就順勢站上去
       const supportY = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.65);
       if (supportY > player.pos.y && supportY - player.pos.y <= STEP_UP_HEIGHT + 0.12 && player.velY <= 1.2) {
         player.pos.y = supportY;
@@ -1825,6 +1909,8 @@
           el,
           hp: data.hp ?? UNIFIED_MAX_HP,
           maxHp: UNIFIED_MAX_HP,
+          score: data.score ?? 0,
+          kills: data.kills ?? 0,
           alive: (data.hp ?? UNIFIED_MAX_HP) > 0,
           question: qObj,
           visibleToPlayer: false,
@@ -1834,10 +1920,13 @@
         };
         remotePlayers.set(uid, rp);
         renderEnemyLabel(rp);
+        renderLiveLeaderboard();
         addKillFeed(`🧙 ${rp.name} 加入了房間 ${state.roomCode}`, 'text-emerald-300');
       } else {
         rp.targetPos.set(data.x || 0, data.y || 0, data.z || 0);
         rp.targetYaw = data.yaw || 0;
+        rp.score = data.score ?? rp.score ?? 0;
+        rp.kills = data.kills ?? rp.kills ?? 0;
         const newHp = data.hp ?? rp.hp;
         const newQ = QUESTION_BANK[data.qIndex % QUESTION_BANK.length] || rp.question;
         const changed = newHp !== rp.hp || newQ.q !== rp.question.q;
@@ -1863,6 +1952,7 @@
       rp.el.remove();
       remotePlayers.delete(uid);
       if (state.targetedId === uid) setTarget(null);
+      renderLiveLeaderboard();
       addKillFeed(`👋 ${rp.name} 離開了房間`, 'text-slate-300');
     }
 
@@ -1903,6 +1993,8 @@
           z: player.pos.z,
           yaw: camYaw,
           hp: player.hp,
+          score: state.score,
+          kills: state.kills,
           qIndex: myQIdx,
           updatedAt: firebase.database.ServerValue.TIMESTAMP,
         });
@@ -1952,6 +2044,7 @@
       hudHpText.textContent = `${player.hp}/${player.maxHp}`;
       hudKillsEl.textContent = state.kills;
       hudScoreEl.textContent = state.score;
+      renderLiveLeaderboard();
     }
 
     function damagePlayer(attacker) {
@@ -1965,7 +2058,7 @@
       updateHud();
       if (player.hp <= 0) {
         player.alive = false;
-        endGame(false);
+        endGame('eliminated');
       }
     }
 
@@ -2135,7 +2228,7 @@
     });
 
     // =========================================================================
-    // 11. Iframe 安全雙軌滑鼠轉向 + 鍵盤操作
+    // 11. 雙指多點觸控視角鎖定 + Iframe 安全雙軌滑鼠轉向 + 鍵盤操作
     // =========================================================================
     const keys = {};
     window.addEventListener('keydown', (e) => {
@@ -2165,13 +2258,34 @@
     let camYaw = 0;
     let camPitch = 0;
     let isDragging = false;
+    let lookPointerId = null;
     let lastMouseX = 0;
     let lastMouseY = 0;
 
     let previewAutoRotate = true;
     let isDraggingPreview = false;
     let previewDragStartX = 0;
+    let previewPointerId = null;
     const previewAutoRotateBtn = document.getElementById('preview-auto-rotate-btn');
+
+    function releaseLookPointer(e) {
+      if (e && e.pointerId === lookPointerId) {
+        isDragging = false;
+        lookPointerId = null;
+      }
+      if (e && e.pointerId === previewPointerId) {
+        isDraggingPreview = false;
+        previewPointerId = null;
+      }
+    }
+
+    function resetAllTouchPointers() {
+      isDragging = false;
+      lookPointerId = null;
+      isDraggingPreview = false;
+      previewPointerId = null;
+      resetJoystick();
+    }
 
     previewAutoRotateBtn.addEventListener('click', () => {
       previewAutoRotate = !previewAutoRotate;
@@ -2211,13 +2325,23 @@
 
     canvasMount.addEventListener('pointerdown', (e) => {
       if (!state.running) {
+        if (previewPointerId !== null) return;
         isDraggingPreview = true;
+        previewPointerId = e.pointerId;
         previewDragStartX = e.clientX;
+        canvasMount.setPointerCapture?.(e.pointerId);
         return;
       }
+      // 雙指多點觸控保護：若已有正在轉向的手指，或點到搖桿／跳躍／作答區，絕不搶走視角控制權
+      if (lookPointerId !== null) return;
+      if (e.target.closest('#joy-base, #mobile-jump-btn, #hud-bottom, #hud-left, #hud-right')) return;
+
       isDragging = true;
+      lookPointerId = e.pointerId;
       lastMouseX = e.clientX;
       lastMouseY = e.clientY;
+      canvasMount.setPointerCapture?.(e.pointerId);
+
       if (state.lookMode === 'lock' && !document.pointerLockElement && renderer.domElement.requestPointerLock) {
         try { renderer.domElement.requestPointerLock(); } catch (_) {}
       }
@@ -2227,7 +2351,7 @@
 
     window.addEventListener('pointermove', (e) => {
       if (!state.running) {
-        if (isDraggingPreview && previewCharacter) {
+        if (isDraggingPreview && e.pointerId === previewPointerId && previewCharacter) {
           const dx = e.clientX - previewDragStartX;
           previewDragStartX = e.clientX;
           previewCharacter.rotation.y += dx * 0.012;
@@ -2238,7 +2362,7 @@
       if (document.pointerLockElement === renderer.domElement) {
         camYaw -= e.movementX * 0.0028;
         camPitch = Math.max(-1.05, Math.min(1.05, camPitch - e.movementY * 0.0024));
-      } else if (isDragging) {
+      } else if (isDragging && e.pointerId === lookPointerId) {
         const dx = e.clientX - lastMouseX;
         const dy = e.clientY - lastMouseY;
         lastMouseX = e.clientX;
@@ -2248,13 +2372,12 @@
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      isDragging = false;
-      isDraggingPreview = false;
-    });
+    window.addEventListener('pointerup', releaseLookPointer);
+    window.addEventListener('pointercancel', releaseLookPointer);
 
     answerInput.addEventListener('focus', () => {
       isDragging = false;
+      lookPointerId = null;
       if (document.pointerLockElement) document.exitPointerLock();
     });
 
@@ -2290,6 +2413,8 @@
 
     joyBaseEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      e.preventDefault();
+      if (joyActive) return;
       joyActive = true;
       joyPointerId = e.pointerId;
       joyBaseEl.setPointerCapture?.(e.pointerId);
@@ -2309,6 +2434,7 @@
 
     mobileJumpBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      e.preventDefault();
       if (player.onGround && state.running) {
         player.velY = 8.4;
         player.onGround = false;
@@ -2419,9 +2545,10 @@
     });
 
     // =========================================================================
-    // 13. 開始 / 結算 / 重置
+    // 13. 開始 / 結算（含排行榜） / 重置
     // =========================================================================
     function startGame() {
+      resetAllTouchPointers();
       const nameVal = document.getElementById('player-name-input').value.trim();
       customization.name = nameVal || '小法師';
       state.roomCode = document.getElementById('room-code-input').value.trim() || '5012';
@@ -2438,12 +2565,14 @@
       }
 
       state.running = true;
+      state.timeLeft = MATCH_DURATION_SEC;
       state.score = 0;
       state.kills = 0;
       state.correctCount = 0;
       state.totalAttempts = 0;
       state.wrongLog = [];
       state.targetedId = null;
+      updateTimerUI();
 
       previewStand.visible = false;
       targetBanner.classList.add('hidden');
@@ -2454,7 +2583,7 @@
       hudBottom.classList.remove('hidden');
       mobileControlsEl.classList.remove('hidden');
       killFeed.innerHTML = '';
-      addKillFeed(`🏠 已進入房間 ${state.roomCode}（無 AI 模式）`, 'text-sky-300');
+      addKillFeed(`🏠 房間 ${state.roomCode}｜每場 5 分鐘開打！`, 'text-sky-300');
 
       player.hp = UNIFIED_MAX_HP;
       player.maxHp = UNIFIED_MAX_HP;
@@ -2480,6 +2609,7 @@
 
     function returnToTitle() {
       state.running = false;
+      resetAllTouchPointers();
       cleanupFirebaseRoom();
       previewStand.visible = true;
       crosshairEl.classList.add('hidden');
@@ -2488,7 +2618,6 @@
       hudRightEl.classList.add('hidden');
       hudBottom.classList.add('hidden');
       mobileControlsEl.classList.add('hidden');
-      resetJoystick();
       targetBanner.classList.add('hidden');
       if (document.pointerLockElement) document.exitPointerLock();
       enemies.forEach((e) => { e.el.style.display = 'none'; });
@@ -2497,22 +2626,37 @@
       document.getElementById('start-overlay').classList.remove('hidden');
     }
 
-    function endGame(victory) {
+    function endGame(reason) {
       state.running = false;
+      resetAllTouchPointers();
       crosshairEl.classList.add('hidden');
       topHintEl.classList.add('hidden');
       hudBottom.classList.add('hidden');
       mobileControlsEl.classList.add('hidden');
-      resetJoystick();
       targetBanner.classList.add('hidden');
       if (document.pointerLockElement) document.exitPointerLock();
-      if (victory) SoundFX.victory();
+      SoundFX.victory();
 
+      const board = getSortedLeaderboard();
+      const myRank = board.findIndex((p) => p.isMe) + 1;
       const acc = state.totalAttempts > 0 ? Math.round((state.correctCount / state.totalAttempts) * 100) : 100;
-      document.getElementById('end-badge').textContent = victory ? '🏆' : '💥';
-      document.getElementById('end-title').textContent = victory ? `${customization.name} 稱霸魔法競技場！` : 'HP 歸零，被淘汰了！';
+
+      document.getElementById('end-badge').textContent = reason === 'timeout' ? (myRank === 1 ? '🏆' : '⏱️') : '💥';
+      document.getElementById('end-title').textContent = reason === 'timeout'
+        ? `時間到！你是第 ${myRank} 名`
+        : 'HP 歸零，被淘汰了！';
       document.getElementById('end-summary').textContent =
-        `總分 ${state.score} 分 · 淘汰 ${state.kills}/${enemies.length} 人 · 正確率 ${acc}% (${state.correctCount}/${state.totalAttempts})`;
+        `總分 ${state.score} 分 · 淘汰 ${state.kills} 人 · 正確率 ${acc}% (${state.correctCount}/${state.totalAttempts})`;
+
+      const endLb = document.getElementById('end-leaderboard');
+      endLb.innerHTML = '';
+      board.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `rounded-xl px-3 py-1.5 flex items-center justify-between border ${p.isMe ? 'bg-sky-100 border-sky-400 text-sky-900' : 'bg-white border-amber-200'}`;
+        row.innerHTML = `<span>${medal} ${p.name}${p.isMe ? '（你）' : ''}</span><span class="tabular-nums">${p.score} 分 · ${p.kills} 淘汰</span>`;
+        endLb.appendChild(row);
+      });
 
       const wrongList = document.getElementById('wrong-list');
       wrongList.innerHTML = '';
@@ -2614,6 +2758,21 @@
       const elapsed = clock.elapsedTime;
 
       if (state.running && player.alive) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateTimerUI();
+          endGame('timeout');
+          return;
+        }
+        updateTimerUI();
+
+        leaderboardTimer -= dt;
+        if (leaderboardTimer <= 0) {
+          leaderboardTimer = 0.8;
+          renderLiveLeaderboard();
+        }
+
         if (keys['q'] || keys['arrowleft']) camYaw += 2.2 * dt;
         if (keys['e'] || keys['arrowright']) camYaw -= 2.2 * dt;
 
@@ -2652,7 +2811,6 @@
           player.velY = 0;
           player.onGround = true;
         } else {
-          // 防卡死：若因高速跳躍誤入階梯/平台頂部區間，直接抬升到頂面
           const trappedTop = getSupportTopAt(player.pos.x, player.pos.z, PLAYER_RADIUS * 0.55);
           if (trappedTop > 0 && player.pos.y < trappedTop && player.pos.y > trappedTop - 0.95 && player.velY <= 0) {
             player.pos.y = trappedTop;
@@ -2698,6 +2856,8 @@
               z: Number(player.pos.z.toFixed(2)),
               yaw: Number(camYaw.toFixed(2)),
               hp: player.hp,
+              score: state.score,
+              kills: state.kills,
               updatedAt: firebase.database.ServerValue.TIMESTAMP,
             }).catch(() => {});
           }
