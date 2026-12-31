@@ -59,7 +59,23 @@
       margin-left: auto;
       margin-right: auto;
       gap: 3px !important;
-      padding: 4px !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      backdrop-filter: none !important;
+    }
+    #answer-form {
+      width: min(100%, 224px);
+      margin: 0 auto;
+    }
+    #answer-input {
+      display: block;
+      width: 100%;
+      height: 25px;
+      box-sizing: border-box;
+      border: 1px solid #cbd5e1;
     }
     .keypad-btn {
       min-height: 25px;
@@ -347,17 +363,13 @@
         <span id="target-q" class="text-yellow-200"></span>
       </div>
 
-      <form id="answer-form" class="flex items-center justify-center gap-[3px] w-fit mx-auto p-0 m-0 bg-transparent border-0 shadow-none">
+      <form id="answer-form" class="flex items-center justify-center w-full p-0 m-0 bg-transparent border-0 shadow-none">
         <input id="answer-input" type="text" autocomplete="off" spellcheck="false"
-          placeholder="答案"
-          class="flex-none w-[51px] h-[25px] min-w-0 bg-white text-slate-900 font-black text-xs text-center rounded-md px-1 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
-        <button type="submit"
-          class="btn-3d flex-none w-[51px] h-[25px] bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-[10px] px-1 py-0 rounded-md border border-amber-200 whitespace-nowrap">
-          ✨施法
-        </button>
+          placeholder="輸入答案"
+          class="w-full h-[25px] min-w-0 bg-white text-slate-900 font-black text-xs text-center rounded-md px-2 py-0 outline-none focus:ring-2 focus:ring-violet-300/90 placeholder:text-slate-400 placeholder:font-bold" />
       </form>
       <!-- 平板／手機專用數字鍵盤：直接點選輸入，不必叫出系統鍵盤 -->
-      <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1 p-1 bg-slate-900/90 backdrop-blur-md rounded-xl border border-white/25 shadow-xl">
+      <div id="answer-keypad" class="grid grid-cols-4 gap-1 mt-1">
         <button type="button" data-key="7" class="keypad-btn">7</button>
         <button type="button" data-key="8" class="keypad-btn">8</button>
         <button type="button" data-key="9" class="keypad-btn">9</button>
